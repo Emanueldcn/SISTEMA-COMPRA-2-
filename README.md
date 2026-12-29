@@ -12,6 +12,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Tesseract.js v5 (OCR local gratuito para leitura automática de S/N) -->
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
     <style>
         body {
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -302,6 +304,9 @@
                     </div>
 
                     <div id="serialScanStatus" class="hidden text-xs font-medium px-3 py-2 rounded-xl"></div>
+                    <div id="serialScanProgressWrap" class="hidden w-full bg-gray-200 rounded-full h-1.5 overflow-hidden">
+                        <div id="serialScanProgressBar" class="bg-[#dc2626] h-1.5 rounded-full transition-all duration-150" style="width: 0%"></div>
+                    </div>
                 </div>
 
                 <!-- Dados Principais -->
@@ -686,9 +691,9 @@
                 name: 'DCN Informática',
                 subtitle: 'Controle de Compras, Custos & S/N',
                 doc: '',
-                phone: '',
+                phone: '(85) 98740-3422',
                 email: '',
-                address: '',
+                address: 'Rua Rio Araguaia, 862, Jardim Iracema, Fortaleza - CE',
                 logo: ''
             },
             purchases: []
@@ -696,63 +701,63 @@
 
         let appData = loadData();
         let currentPhotos = [];
-        let confirmCallback = null;
-        let activeModalPhotos = [];
-        let activeModalIndex = 0;
-        let currentViewTab = 'pending';
-        let tempStoreLogo = '';
+        // Reconhecimento automático de S/N via Tesseract.js v5 (100% no navegador, sem chave de API)
+        async function detectSerialFromPhotos(manual = false) {
+            if (currentPhotos.length === 0) return;
+            const statusEl = document.getElementById('serialScanStatus');
+            const snInput = document.getElementById('serialNumber');
 
-        function loadData() {
+            if (typeof Tesseract === 'undefined') {
+                statusEl.className = 'text-xs font-medium px-3 py-2 rounded-xl bg-amber-50 text-amber-800 border border-amber-200';
+                statusEl.textContent = 'Biblioteca de leitura (Tesseract.js) ainda carregando ou sem internet. Digite o S/N manualmente.';
+                statusEl.classList.remove('hidden');
+                return;
+            }
+
+            statusEl.className = 'text-xs font-medium px-3 py-2 rounded-xl bg-blue-50 text-blue-700 border border-blue-200';
+            statusEl.textContent = 'Lendo número de série na(s) foto(s)... aguarde alguns segundos.';
+            statusEl.classList.remove('hidden');
+
             try {
-                let raw = localStorage.getItem(STORAGE_KEY);
-                if (!raw) {
-                    const legacyKeys = Object.keys(localStorage).filter(k =>
-                        k !== STORAGE_KEY && (k.toLowerCase().includes('dcn') || k.toLowerCase().includes('compra'))
-                    );
-                    for (const k of legacyKeys) {
-                        const candidate = localStorage.getItem(k);
-                        if (candidate && candidate.includes('"purchases"')) {
-                            raw = candidate;
-                            localStorage.setItem(STORAGE_KEY, candidate);
-                            break;
+                for (let i = 0; i < currentPhotos.length; i++) {
+                    const dataUrl = currentPhotos[i];
+                    statusEl.textContent = `Analisando foto ${i + 1} de ${currentPhotos.length}...`;
+
+                    const { data: { text } } = await Tesseract.recognize(dataUrl, 'eng', {
+                        logger: m => {
+                            if (m.status === 'recognizing text' && typeof m.progress === 'number') {
+                                statusEl.textContent = `Lendo foto ${i + 1}/${currentPhotos.length}: ${Math.round(m.progress * 100)}%`;
+                            }
+                        }
+                    });
+
+                    // Procura padrões como: SN:XDS-X8 20230800000745, S/N: ..., Serial: ..., Número de Série: ...
+                    const regex = /(?:S\s*\/?\s*N|SERIAL(?:\s+NUMBER)?|SERVICE\s*TAG|N[º°]?\s*(?:DE\s*)?S[ÉE]RIE)\s*[:\-]?\s*([A-Z0-9][A-Z0-9\-\s]{4,35})/i;
+                    const match = text.match(regex);
+
+                    if (match && match[1]) {
+                        const extracted = match[1]
+                            .split(/[\r\n]/)[0]
+                            .replace(/[^\w\-\s]/g, ' ')
+                            .replace(/\s{2,}/g, ' ')
+                            .trim();
+
+                        if (extracted.length >= 5) {
+                            snInput.value = extracted;
+                            statusEl.className = 'text-xs font-medium px-3 py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200';
+                            statusEl.textContent = `S/N identificado automaticamente: ${extracted}`;
+                            showToast(`S/N preenchido: ${extracted}`);
+                            return;
                         }
                     }
                 }
-                if (raw) {
-                    const parsed = JSON.parse(raw);
-                    const purchases = Array.isArray(parsed.purchases) ? parsed.purchases.map(p => ({
-                        ...p,
-                        costPrice: p.costPrice !== undefined ? parseFloat(p.costPrice) || 0 : (parseFloat(p.price) || 0),
-                        salePrice: p.salePrice !== undefined ? parseFloat(p.salePrice) || 0 : 0,
-                        quantity: parseInt(p.quantity, 10) || 1,
-                        warrantyMonths: parseInt(p.warrantyMonths, 10) || 0,
-                        photos: Array.isArray(p.photos) ? p.photos : (p.photo ? [p.photo] : []),
-                        received: Boolean(p.received),
-                        receivedDate: p.receivedDate || '',
-                        sold: Boolean(p.sold),
-                        saleInfo: p.saleInfo || null
-                    })) : [];
-                    return {
-                        platforms: Array.isArray(parsed.platforms) && parsed.platforms.length ? parsed.platforms : [...DEFAULT_DATA.platforms],
-                        suppliers: Array.isArray(parsed.suppliers) ? parsed.suppliers : [...DEFAULT_DATA.suppliers],
-                        storeInfo: { ...DEFAULT_DATA.storeInfo, ...(parsed.storeInfo || {}) },
-                        purchases
-                    };
-                }
-            } catch (e) {
-                console.error('Erro ao ler localStorage:', e);
-            }
-            return JSON.parse(JSON.stringify(DEFAULT_DATA));
-        }
 
-        function saveData() {
-            try {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
-                return true;
-            } catch (e) {
-                showToast('Espaço cheio! Remova algumas fotos antigas ou faça backup.');
-                console.error('Erro ao salvar no localStorage:', e);
-                return false;
+                statusEl.className = 'text-xs font-medium px-3 py-2 rounded-xl bg-amber-50 text-amber-800 border border-amber-200';
+                statusEl.textContent = 'Não foi possível identificar o S/N com nitidez. Tire uma foto mais próxima da etiqueta ou digite manualmente.';
+            } catch (err) {
+                console.error('Erro no OCR:', err);
+                statusEl.className = 'text-xs font-medium px-3 py-2 rounded-xl bg-amber-50 text-amber-800 border border-amber-200';
+                statusEl.textContent = 'Erro ao ler a imagem. Você pode digitar o S/N manualmente.';
             }
         }
 
@@ -1576,57 +1581,118 @@
             lucide.createIcons();
         }
 
-        // Reconhecimento automático de S/N via Gemini Vision
+        // Extrai o Número de Série (S/N) do texto lido pelo OCR
+        function extractSerialFromText(rawText) {
+            if (!rawText) return '';
+            // Remove caracteres chineses/asiáticos e normaliza quebras de linha
+            const sanitized = rawText
+                .replace(/[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]/g, ' ')
+                .replace(/\r/g, '\n');
+
+            const lines = sanitized.split('\n').map(l => l.trim()).filter(Boolean);
+            const labelRegex = /(?:n[º°o]?\s*de\s*s[eé]rie|serial\s*number|service\s*tag|s\s*\/\s*n|serial|\bsn\b)\s*[:\-]?\s*([A-Z0-9][A-Z0-9\-\s]{3,40})/i;
+
+            // 1. Procura linha por linha por um rótulo explícito (ex: SN: XDS-X8 20230800000745)
+            for (const line of lines) {
+                const match = line.match(labelRegex);
+                if (match && match[1]) {
+                    const candidate = match[1]
+                        .replace(/\s{2,}.*$/, '') // para ao encontrar grande espaço de separação
+                        .replace(/[^A-Z0-9\-\s]/gi, '')
+                        .trim();
+                    if (candidate.length >= 4 && /\d/.test(candidate)) {
+                        return candidate.toUpperCase();
+                    }
+                }
+            }
+
+            // 2. Fallback no texto inteiro caso o OCR tenha misturado a quebra de linha
+            const flat = sanitized.replace(/\s+/g, ' ');
+            const flatMatch = flat.match(labelRegex);
+            if (flatMatch && flatMatch[1]) {
+                const candidate = flatMatch[1]
+                    .replace(/[^A-Z0-9\-\s]/gi, '')
+                    .trim();
+                if (candidate.length >= 4 && /\d/.test(candidate)) {
+                    return candidate.toUpperCase();
+                }
+            }
+
+            return '';
+        }
+
+        // Reconhecimento automático de S/N 100% local via Tesseract.js (funciona no GitHub Pages)
         async function detectSerialFromPhotos(manual = false) {
             if (currentPhotos.length === 0) return;
             const statusEl = document.getElementById('serialScanStatus');
+            const progressWrap = document.getElementById('serialScanProgressWrap');
+            const progressBar = document.getElementById('serialScanProgressBar');
             const snInput = document.getElementById('serialNumber');
-            const apiKey = '';
+            const scanBtn = document.getElementById('scanSerialBtn');
+
+            if (typeof Tesseract === 'undefined') {
+                statusEl.className = 'text-xs font-medium px-3 py-2 rounded-xl bg-amber-50 text-amber-800 border border-amber-200';
+                statusEl.textContent = 'Biblioteca de leitura (Tesseract.js) não carregou. Verifique a internet ou digite o S/N manualmente.';
+                statusEl.classList.remove('hidden');
+                return;
+            }
 
             statusEl.className = 'text-xs font-medium px-3 py-2 rounded-xl bg-blue-50 text-blue-700 border border-blue-200';
-            statusEl.textContent = 'Analisando foto(s) para identificar o Número de Série (S/N)...';
+            statusEl.textContent = `Iniciando leitura da etiqueta (foto 1/${currentPhotos.length})...`;
             statusEl.classList.remove('hidden');
+            progressWrap.classList.remove('hidden');
+            progressBar.style.width = '5%';
+            if (scanBtn) scanBtn.disabled = true;
 
             try {
-                const parts = [
-                    {
-                        text: 'Analise as imagens da etiqueta do produto. Procure especificamente por rótulos como "Número de Série", "N° de Série", "SN", "S/N", "SN:", "Serial", "Serial Number" ou "Service Tag". Retorne APENAS o código alfanumérico que aparece na frente do rótulo, sem espaços extras e sem explicações. Se não encontrar nenhum, responda exatamente NAO_ENCONTRADO.'
-                    },
-                    ...currentPhotos.map(dataUrl => ({
-                        inlineData: {
-                            mimeType: 'image/jpeg',
-                            data: dataUrl.split(',')[1]
+                let foundSerial = '';
+
+                for (let i = 0; i < currentPhotos.length; i++) {
+                    const photoIndex = i + 1;
+                    const result = await Tesseract.recognize(currentPhotos[i], 'eng', {
+                        logger: m => {
+                            if (m.status === 'recognizing text') {
+                                const pct = Math.round((m.progress || 0) * 100);
+                                statusEl.textContent = `Lendo etiqueta da foto ${photoIndex}/${currentPhotos.length}... ${pct}%`;
+                                progressBar.style.width = `${Math.max(5, pct)}%`;
+                            } else if (m.status) {
+                                statusEl.textContent = `Preparando leitura da foto ${photoIndex}/${currentPhotos.length}...`;
+                            }
                         }
-                    }))
-                ];
+                    });
 
-                const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ contents: [{ parts }] })
-                });
+                    const text = result?.data?.text || '';
+                    const extracted = extractSerialFromText(text);
+                    if (extracted) {
+                        foundSerial = extracted;
+                        break;
+                    }
+                }
 
-                if (!res.ok) throw new Error('Falha na API de leitura');
-                const data = await res.json();
-                const rawText = (data.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
-                const cleaned = rawText.replace(/^(s\/?n|sn|serial(\s*number)?|n[º°]?\s*de\s*s[eé]rie)\s*[:\-]?\s*/i, '').trim();
+                progressWrap.classList.add('hidden');
+                progressBar.style.width = '0%';
 
-                if (cleaned && cleaned !== 'NAO_ENCONTRADO' && cleaned.length >= 4) {
-                    snInput.value = cleaned;
+                if (foundSerial) {
+                    snInput.value = foundSerial;
                     statusEl.className = 'text-xs font-medium px-3 py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200';
-                    statusEl.textContent = `S/N identificado automaticamente: ${cleaned}`;
+                    statusEl.textContent = `✓ S/N identificado automaticamente: ${foundSerial}`;
+                    showToast(`S/N preenchido: ${foundSerial}`);
                 } else {
                     statusEl.className = 'text-xs font-medium px-3 py-2 rounded-xl bg-amber-50 text-amber-800 border border-amber-200';
-                    statusEl.textContent = 'Não foi possível ler o S/N com nitidez. Você pode digitar manualmente ou enviar uma foto mais próxima da etiqueta.';
+                    statusEl.textContent = 'Não foi possível identificar o S/N com nitidez. Tire uma foto mais próxima da etiqueta ou digite manualmente.';
                 }
             } catch (err) {
-                console.warn('Leitura automática indisponível:', err);
+                console.warn('Erro no OCR local:', err);
+                progressWrap.classList.add('hidden');
+                progressBar.style.width = '0%';
                 if (manual) {
                     statusEl.className = 'text-xs font-medium px-3 py-2 rounded-xl bg-amber-50 text-amber-800 border border-amber-200';
-                    statusEl.textContent = 'Leitura automática indisponível neste navegador/ambiente. Digite o S/N manualmente.';
+                    statusEl.textContent = 'Não foi possível ler a imagem neste momento. Digite o S/N manualmente.';
                 } else {
                     statusEl.classList.add('hidden');
                 }
+            } finally {
+                if (scanBtn) scanBtn.disabled = false;
             }
         }
 
