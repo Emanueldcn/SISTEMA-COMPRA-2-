@@ -213,7 +213,7 @@
                     <div class="flex items-start justify-between gap-2">
                         <div>
                             <h3 class="text-xs font-extrabold uppercase tracking-wider text-gray-800">Fotos do Produto / Etiqueta S/N</h3>
-                            <p class="text-xs text-gray-500 mt-0.5">Envie até 4 fotos. A leitura lê os caracteres escritos na etiqueta (não o código de barras) em qualquer navegador.</p>
+                            <p class="text-xs text-gray-500 mt-0.5">Envie até 4 fotos. A leitura prioriza o campo SN / S/N na etiqueta (não o código de barras nem o modelo).</p>
                         </div>
                         <span id="photoCounter" class="text-xs font-bold px-2.5 py-1 rounded-full bg-white border border-gray-200 text-gray-700">0/4</span>
                     </div>
@@ -584,7 +584,7 @@
     <div id="printReceiptArea" class="hidden"></div>
 
     <script>
-        const STORAGE_KEY = 'dcn_controle_compras_v8';
+        const STORAGE_KEY = 'dcn_controle_compras_v9';
         const SB_URL_KEY = 'dcn_supabase_url';
         const SB_KEY_STORAGE = 'dcn_supabase_publishable_key';
         const DEFAULT_SUPABASE_URL = 'https://crsqdtaintxhmsojlrlp.supabase.co';
@@ -941,6 +941,7 @@
 
         async function loadData() {
             const raw = localStorage.getItem(STORAGE_KEY)
+                || localStorage.getItem('dcn_controle_compras_v8')
                 || localStorage.getItem('dcn_controle_compras_v7')
                 || localStorage.getItem('dcn_controle_compras_v6')
                 || localStorage.getItem('dcn_controle_compras_v5')
@@ -1243,7 +1244,7 @@
             document.getElementById('liveTotalProfit').textContent = formatBRL(unitProfit * qty);
         }
 
-        function compressImage(file, maxW = 1280, quality = 0.82) {
+        function compressImage(file, maxW = 1600, quality = 0.86) {
             return new Promise((resolve, reject) => {
                 const reader = new FileReader();
                 reader.onload = e => {
@@ -1309,8 +1310,8 @@
                 img.onload = () => {
                     const variants = [dataUrl];
                     const crops = [
-                        { x: 0.08, y: 0.12, w: 0.84, h: 0.72 },
-                        { x: 0.15, y: 0.25, w: 0.70, h: 0.50 }
+                        { x: 0.05, y: 0.10, w: 0.90, h: 0.75 },
+                        { x: 0.10, y: 0.25, w: 0.80, h: 0.50 }
                     ];
                     for (const c of crops) {
                         const sx = Math.round(img.width * c.x);
@@ -1318,13 +1319,13 @@
                         const sw = Math.max(1, Math.round(img.width * c.w));
                         const sh = Math.max(1, Math.round(img.height * c.h));
                         const canvas = document.createElement('canvas');
-                        const scale = Math.min(2, 1600 / Math.max(sw, sh));
+                        const scale = Math.min(2, 1800 / Math.max(sw, sh));
                         canvas.width = Math.round(sw * scale);
                         canvas.height = Math.round(sh * scale);
                         const ctx = canvas.getContext('2d');
-                        ctx.filter = 'contrast(135%) brightness(108%)';
+                        ctx.filter = 'contrast(140%) brightness(110%)';
                         ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
-                        variants.push(canvas.toDataURL('image/jpeg', 0.88));
+                        variants.push(canvas.toDataURL('image/jpeg', 0.9));
                     }
                     resolve(variants);
                 };
@@ -1343,7 +1344,7 @@
                 const body = {
                     contents: [{
                         parts: [
-                            { text: 'Ignore any barcode lines. Look ONLY at the printed/written characters on the label (letters, digits, hyphens) that represent the Serial Number (S/N, SN, Serial, or main hardware serial code). Return ONLY the exact written serial string, no prefix like "S/N:", no explanations. If unreadable, reply NONE.' },
+                            { text: 'Ignore barcodes and model specs (like RX580, 8G, 2048SP, DDR5, 256BIT, X-GAME). Find the Serial Number field (usually labeled SN, S/N, Serial, or N/S). Return ONLY the exact serial value after SN/S/N (for example: XDS-X8 20230800000745). No prefix, no explanations. If unreadable, reply NONE.' },
                             { inline_data: { mime_type: 'image/jpeg', data: base64Data } }
                         ]
                     }]
@@ -1359,7 +1360,7 @@
                     const data = await res.json();
                     const text = (data?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
                     if (!text || text.toUpperCase() === 'NONE') return null;
-                    return text.replace(/^(S\/?N|SERIAL)\s*[:\-]?\s*/i, '').trim();
+                    return text.replace(/^(?:S\s*\/?\s*N|SN|SERIAL|N\s*\/?\s*S)\s*[:\-]?\s*/i, '').trim();
                 } else {
                     const errJson = await res.json().catch(() => ({}));
                     lastError = `${model}: ${errJson?.error?.message || `HTTP ${res.status}`}`;
@@ -1374,20 +1375,25 @@
                 const img = new Image();
                 img.onload = () => {
                     let sx = 0, sy = 0, sw = img.width, sh = img.height;
-                    if (cropMode === 'center') {
-                        sx = Math.round(img.width * 0.1);
-                        sy = Math.round(img.height * 0.2);
-                        sw = Math.max(1, Math.round(img.width * 0.8));
-                        sh = Math.max(1, Math.round(img.height * 0.6));
+                    if (cropMode === 'sn_band') {
+                        sx = Math.round(img.width * 0.15);
+                        sy = Math.round(img.height * 0.30);
+                        sw = Math.max(1, Math.round(img.width * 0.70));
+                        sh = Math.max(1, Math.round(img.height * 0.35));
+                    } else if (cropMode === 'center') {
+                        sx = Math.round(img.width * 0.10);
+                        sy = Math.round(img.height * 0.20);
+                        sw = Math.max(1, Math.round(img.width * 0.80));
+                        sh = Math.max(1, Math.round(img.height * 0.60));
                     }
                     const canvas = document.createElement('canvas');
-                    const scale = Math.max(1.8, 2000 / Math.max(sw, sh));
+                    const scale = Math.max(2.0, 2200 / Math.max(sw, sh));
                     canvas.width = Math.round(sw * scale);
                     canvas.height = Math.round(sh * scale);
                     const ctx = canvas.getContext('2d');
                     ctx.filter = filterMode === 'invert'
-                        ? 'grayscale(100%) invert(100%) contrast(210%)'
-                        : 'grayscale(100%) contrast(220%) brightness(115%)';
+                        ? 'grayscale(100%) invert(100%) contrast(220%)'
+                        : 'grayscale(100%) contrast(235%) brightness(115%)';
                     ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
                     resolve(canvas.toDataURL('image/png'));
                 };
@@ -1396,30 +1402,51 @@
             });
         }
 
+        const MODEL_SPEC_NOISE = /\b(RX\s*\d{3,4}|GTX\s*\d{3,4}|RTX\s*\d{4}|DDR[3456]|GDDR[567X]|2048SP|2304SP|128BIT|192BIT|256BIT|384BIT|X-GAME|GAMING|OC|DUAL|WINDFORCE|NVME|PCIE|M\.2|SATA)\b/i;
+
         function cleanSerialCandidate(raw) {
             if (!raw) return '';
             const cleaned = String(raw)
-                .replace(/^(?:S\s*\/?\s*N|SN|SERIAL(?:\s+NUMBER)?|N[º°]?\s*(?:DE\s*)?S[ÉE]RIE)\s*[:\-]?\s*/i, '')
+                .replace(/^(?:S\s*\/?\s*N|SN|SERIAL(?:\s+NUMBER)?|N\s*\/?\s*[º°]?\s*(?:DE\s*)?S[ÉE]RIE)\s*[:\-]?\s*/i, '')
+                .replace(/撕毁无效/g, '')
                 .split(/MADE IN|MODELO|MODEL|PN|P\/N|\n/i)[0]
                 .trim()
                 .replace(/\s{2,}/g, ' ');
-            if (cleaned.length < 5 || !/\d/.test(cleaned)) return '';
+            if (cleaned.length < 6 || !/\d/.test(cleaned)) return '';
+            if (MODEL_SPEC_NOISE.test(cleaned) && !/[A-Z]{2,}-\w+|\d{10,}/i.test(cleaned)) return '';
             return cleaned;
         }
 
         function extractSerialFromOcrText(text) {
             if (!text) return '';
-            const labeled = text.match(/(?:S\s*\/?\s*N|SN|SERIAL(?:\s+NO\.?)?)\s*[:\-]?\s*([A-Z0-9][A-Z0-9\-]{4,30})/i);
-            const labeledClean = cleanSerialCandidate(labeled?.[1]);
-            if (labeledClean) return labeledClean;
+            const normalizedText = text.replace(/\u3000/g, ' ');
+            const lines = normalizedText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
 
-            const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+            // 1. Prioridade máxima: linha ou marcador explícito de SN / S/N / N/S
             for (const line of lines) {
-                const tokens = line.match(/[A-Z0-9]{2,}[-A-Z0-9]{4,}/gi) || [];
+                const snMatch = line.match(/(?:^|[\s|])(?:S\s*\/?\s*N|SN|SERIAL(?:\s+NO\.?)?|N\s*\/?\s*S)\s*[:\-]?\s*([A-Z0-9][A-Z0-9\- ]{5,34})/i);
+                if (snMatch?.[1]) {
+                    const candidate = snMatch[1]
+                        .replace(/撕毁无效/g, '')
+                        .replace(/\s{2,}/g, ' ')
+                        .trim();
+                    if (candidate.length >= 6 && /\d/.test(candidate)) {
+                        return candidate.toUpperCase();
+                    }
+                }
+            }
+
+            // 2. Fallback: sequência longa de dígitos (ex.: serial numérico de 10+ dígitos) ou código com hífen fora de especificações de modelo
+            for (const line of lines) {
+                if (MODEL_SPEC_NOISE.test(line)) continue;
+                const longDigits = line.match(/\b\d{10,20}\b/);
+                if (longDigits?.[0]) return longDigits[0];
+                const tokens = line.match(/[A-Z0-9]{2,}[-A-Z0-9]{5,}/gi) || [];
                 for (const tok of tokens) {
+                    if (MODEL_SPEC_NOISE.test(tok)) continue;
                     const hasLetters = /[A-Z]/i.test(tok);
                     const hasDigits = /\d/.test(tok);
-                    if (hasDigits && (hasLetters || tok.includes('-')) && tok.length >= 6) {
+                    if (hasDigits && (hasLetters || tok.includes('-')) && tok.length >= 7) {
                         return tok.toUpperCase();
                     }
                 }
@@ -1436,7 +1463,7 @@
             const apiKey = getValidGeminiApiKey();
 
             if (apiKey) {
-                showDetectStatus('Lendo os caracteres escritos na etiqueta com IA (Gemini)...', 'info');
+                showDetectStatus('Lendo o campo SN / S/N na etiqueta com IA (Gemini)...', 'info');
                 for (const photo of tempPhotos) {
                     if (/^https?:\/\//i.test(photo)) continue;
                     try {
@@ -1445,7 +1472,7 @@
                             const found = cleanSerialCandidate(await detectSerialWithGemini(variant, apiKey));
                             if (found) {
                                 serialInput.value = found;
-                                showDetectStatus(`S/N identificado por escrito (IA): ${found}`, 'success');
+                                showDetectStatus(`S/N identificado (IA): ${found}`, 'success');
                                 return;
                             }
                         }
@@ -1461,17 +1488,23 @@
                 return;
             }
 
-            showDetectStatus('Lendo caracteres escritos na etiqueta (OCR local)...', 'info');
+            showDetectStatus('Lendo o campo SN / S/N na etiqueta (OCR local)...', 'info');
             for (const photo of tempPhotos) {
                 if (/^https?:\/\//i.test(photo)) continue;
-                for (const [mode, filterMode] of [['center', 'high'], ['full', 'high'], ['center', 'invert']]) {
+                for (const [mode, filterMode] of [
+                    ['sn_band', 'high'],
+                    ['center', 'high'],
+                    ['full', 'high'],
+                    ['sn_band', 'invert'],
+                    ['center', 'invert']
+                ]) {
                     try {
                         const highContrast = await preprocessForOcr(photo, mode, filterMode);
                         const { data: { text } } = await Tesseract.recognize(highContrast, 'eng');
                         const candidate = extractSerialFromOcrText(text);
                         if (candidate) {
                             serialInput.value = candidate;
-                            showDetectStatus(`S/N lido por escrito (OCR): ${candidate} — confira e ajuste se necessário.`, 'success');
+                            showDetectStatus(`S/N lido (OCR): ${candidate} — confira e ajuste se necessário.`, 'success');
                             return;
                         }
                     } catch (e) {
@@ -1479,7 +1512,7 @@
                     }
                 }
             }
-            showDetectStatus('Não foi possível ler os números da etiqueta. Aproxime a foto direto no texto ou digite o S/N.', 'warn');
+            showDetectStatus('Não foi possível ler o SN da etiqueta. Aproxime a foto direto no campo SN ou digite manualmente.', 'warn');
         }
 
         function savePurchase(event) {
