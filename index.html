@@ -513,10 +513,10 @@
                             </label>
                             <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-[11px] font-bold text-[#dc2626] underline">Gerar chave grátis</a>
                         </div>
-                        <input id="geminiApiKey" type="password" placeholder="Cole sua chave AIzaSy... aqui"
+                        <input id="geminiApiKey" type="password" placeholder="Usando chave padrão embutida no código"
                             class="w-full px-3.5 py-2.5 rounded-xl border border-red-200 bg-white text-sm font-mono focus:outline-none focus:border-[#dc2626]">
                         <p class="text-[11px] text-gray-600">
-                            Salva <strong>somente neste navegador</strong> e nunca é enviada para o banco nem exposta no GitHub.
+                            Uma chave padrão já está integrada no código para funcionar em qualquer navegador. Preencha aqui apenas se quiser substituí-la neste aparelho.
                         </p>
                     </div>
 
@@ -589,6 +589,7 @@
         const SB_KEY_STORAGE = 'dcn_supabase_publishable_key';
         const DEFAULT_SUPABASE_URL = 'https://crsqdtaintxhmsojlrlp.supabase.co';
         const DEFAULT_SUPABASE_KEY = 'sb_publishable_IMlKvzttoqRodm1Peic6ag_CsMMjMEk';
+        const DEFAULT_GEMINI_API_KEY = 'AQ.Ab8RN6LIpVYjNdJrjOeYMMQgKfCEOQELpSJCVFOO0M9dzHWFCA';
         const SUPABASE_ROW_ID = 'dcn_informatica';
         const STORAGE_BUCKET = 'dcn-media';
 
@@ -603,7 +604,7 @@
             email: '',
             address: 'Rua Rio Araguaia, 862, Jardim Iracema, Fortaleza - CE',
             logo: '',
-            geminiApiKey: ''
+            geminiApiKey: DEFAULT_GEMINI_API_KEY
         };
         const DEFAULT_PLATFORMS = ['Mercado Livre', 'Shopee', 'AliExpress', 'Amazon', 'Kabum', 'Pichau', 'Distribuidor Local', 'OLX'];
         const DEFAULT_SUPPLIERS = ['Não informado', 'Fornecedor Local'];
@@ -617,6 +618,10 @@
         let currentTab = 'pending';
         let tempPhotos = [];
         let isSyncing = false;
+
+        function getActiveGeminiApiKey() {
+            return (state.store?.geminiApiKey || '').trim() || DEFAULT_GEMINI_API_KEY;
+        }
 
         function getSupabaseConfig() {
             const url = (localStorage.getItem(SB_URL_KEY) || '').trim() || DEFAULT_SUPABASE_URL;
@@ -786,7 +791,7 @@
                     });
                     const remoteStore = payload.store || {};
                     const mergedLogo = remoteStore.logo || remoteStore.logoUrl || state.store.logo || '';
-                    const mergedApiKey = state.store.geminiApiKey || remoteStore.geminiApiKey || '';
+                    const mergedApiKey = (state.store.geminiApiKey || '').trim() || DEFAULT_GEMINI_API_KEY;
 
                     state = {
                         purchases: payload.purchases.map(p => ({
@@ -948,7 +953,11 @@
                     state.purchases = Array.isArray(parsed.purchases) ? parsed.purchases : [];
                     state.platforms = Array.isArray(parsed.platforms) && parsed.platforms.length ? parsed.platforms : [...DEFAULT_PLATFORMS];
                     state.suppliers = Array.isArray(parsed.suppliers) && parsed.suppliers.length ? parsed.suppliers : [...DEFAULT_SUPPLIERS];
-                    state.store = { ...DEFAULT_STORE, ...(parsed.store || {}) };
+                    state.store = {
+                        ...DEFAULT_STORE,
+                        ...(parsed.store || {}),
+                        geminiApiKey: (parsed.store?.geminiApiKey || '').trim() || DEFAULT_GEMINI_API_KEY
+                    };
                 } catch (e) {
                     console.error('Erro ao ler localStorage:', e);
                 }
@@ -971,7 +980,7 @@
                     ...state.store,
                     ...(idbData.store || {}),
                     logo: (idbData.store && idbData.store.logo) || state.store.logo || '',
-                    geminiApiKey: (idbData.store && idbData.store.geminiApiKey) || state.store.geminiApiKey || ''
+                    geminiApiKey: (idbData.store?.geminiApiKey || state.store.geminiApiKey || '').trim() || DEFAULT_GEMINI_API_KEY
                 };
             }
 
@@ -1421,7 +1430,7 @@
                 return;
             }
             const serialInput = document.getElementById('serialNumber');
-            const apiKey = (state.store.geminiApiKey || '').trim();
+            const apiKey = getActiveGeminiApiKey();
 
             if (apiKey) {
                 showDetectStatus('Lendo os caracteres escritos na etiqueta com IA (Gemini)...', 'info');
@@ -1448,11 +1457,11 @@
             }
 
             if (typeof Tesseract === 'undefined') {
-                showDetectStatus('Sem chave do Gemini e sem OCR carregado. Cole a chave do Gemini em Configurações & Loja.', 'warn');
+                showDetectStatus('OCR local indisponível.', 'warn');
                 return;
             }
 
-            showDetectStatus('Sem chave do Gemini: lendo caracteres por escrito (OCR local)...', 'info');
+            showDetectStatus('Tentando leitura de caracteres por escrito (OCR local)...', 'info');
             for (const photo of tempPhotos) {
                 if (/^https?:\/\//i.test(photo)) continue;
                 for (const mode of ['center', 'full']) {
@@ -1462,7 +1471,7 @@
                         const candidate = extractSerialFromOcrText(text);
                         if (candidate) {
                             serialInput.value = candidate;
-                            showDetectStatus(`S/N lido por escrito (OCR): ${candidate} — para maior precisão, cole a chave do Gemini em Configurações & Loja.`, 'success');
+                            showDetectStatus(`S/N lido por escrito (OCR): ${candidate}`, 'success');
                             return;
                         }
                     } catch (e) {
@@ -1470,7 +1479,7 @@
                     }
                 }
             }
-            showDetectStatus('Sem chave do Gemini e OCR não reconheceu os números da etiqueta. Cole a chave do Gemini em Configurações & Loja ou digite o S/N.', 'warn');
+            showDetectStatus('Não foi possível reconhecer os números da etiqueta automaticamente. Digite o S/N ou envie uma foto mais próxima.', 'warn');
         }
 
         function savePurchase(event) {
@@ -1652,7 +1661,7 @@
             document.getElementById('storeAddress').value = s.address || '';
             document.getElementById('supabaseUrlInput').value = sb.url;
             document.getElementById('supabaseKeyInput').value = sb.key;
-            document.getElementById('geminiApiKey').value = s.geminiApiKey || '';
+            document.getElementById('geminiApiKey').value = s.geminiApiKey || DEFAULT_GEMINI_API_KEY;
             const preview = document.getElementById('settingsLogoPreview');
             const ph = document.getElementById('settingsLogoPlaceholder');
             if (s.logo) {
@@ -1707,7 +1716,7 @@
                 document.getElementById('supabaseUrlInput').value.trim(),
                 document.getElementById('supabaseKeyInput').value.trim()
             );
-            state.store.geminiApiKey = document.getElementById('geminiApiKey').value.trim();
+            state.store.geminiApiKey = document.getElementById('geminiApiKey').value.trim() || DEFAULT_GEMINI_API_KEY;
             saveData();
             applyStoreBranding();
             closeSettingsModal();
@@ -1767,7 +1776,11 @@
                             purchases: parsed.purchases,
                             platforms: parsed.platforms || [...DEFAULT_PLATFORMS],
                             suppliers: parsed.suppliers || [...DEFAULT_SUPPLIERS],
-                            store: { ...DEFAULT_STORE, ...(parsed.store || {}) }
+                            store: {
+                                ...DEFAULT_STORE,
+                                ...(parsed.store || {}),
+                                geminiApiKey: (parsed.store?.geminiApiKey || '').trim() || DEFAULT_GEMINI_API_KEY
+                            }
                         };
                         saveData();
                         applyStoreBranding();
