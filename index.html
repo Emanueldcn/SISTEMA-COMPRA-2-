@@ -1293,7 +1293,7 @@
 
         async function detectSerialWithGemini(dataUrl, apiKey) {
             const base64Data = dataUrl.split(',')[1];
-            const models = ['gemini-2.5-flash-lite', 'gemini-2.5-flash'];
+            const models = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
             let lastError = 'Erro desconhecido na API do Gemini';
 
             for (const model of models) {
