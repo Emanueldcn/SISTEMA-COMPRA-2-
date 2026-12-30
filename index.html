@@ -52,10 +52,10 @@
                             <h1 id="headerStoreName" class="font-extrabold text-xl sm:text-2xl leading-tight tracking-tight text-gray-900 truncate">
                                 DCN <span class="text-[#dc2626]">Informática</span>
                             </h1>
-                            <span id="syncBadge" onclick="syncPullFromSheets(true)" title="Clique para sincronizar agora"
+                            <span id="syncBadge" onclick="syncPullFromSupabase(true)" title="Clique para sincronizar com o Supabase"
                                 class="cursor-pointer inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-gray-100 text-gray-600 border border-gray-200">
                                 <span id="syncDot" class="w-2 h-2 rounded-full bg-gray-400"></span>
-                                <span id="syncText">Nuvem</span>
+                                <span id="syncText">Supabase</span>
                             </span>
                         </div>
                         <p id="headerStoreSubtitle" class="text-xs text-gray-500 font-medium truncate">
@@ -84,7 +84,7 @@
                 </div>
 
                 <div class="flex md:hidden items-center gap-1.5">
-                    <button onclick="syncPullFromSheets(true)" title="Sincronizar com Google Sheets" class="p-2.5 rounded-xl border border-gray-200 bg-white text-gray-700">
+                    <button onclick="syncPullFromSupabase(true)" title="Sincronizar com Supabase" class="p-2.5 rounded-xl border border-gray-200 bg-white text-gray-700">
                         <i data-lucide="refresh-cw" class="w-5 h-5 text-emerald-600"></i>
                     </button>
                     <button onclick="openSettingsModal()" title="Configurações & Loja" class="p-2.5 rounded-xl border border-gray-200 bg-white text-gray-700">
@@ -213,7 +213,7 @@
                     <div class="flex items-start justify-between gap-2">
                         <div>
                             <h3 class="text-xs font-extrabold uppercase tracking-wider text-gray-800">Fotos do Produto / Etiqueta S/N</h3>
-                            <p class="text-xs text-gray-500 mt-0.5">Envie até 4 fotos. Salvas localmente no dispositivo (IndexedDB) para não travar a sincronização.</p>
+                            <p class="text-xs text-gray-500 mt-0.5">Envie até 4 fotos. Salvas localmente no dispositivo (IndexedDB) para manter a sincronização rápida.</p>
                         </div>
                         <span id="photoCounter" class="text-xs font-bold px-2.5 py-1 rounded-full bg-white border border-gray-200 text-gray-700">0/4</span>
                     </div>
@@ -441,7 +441,7 @@
             </div>
 
             <div class="flex border-b border-gray-200 px-6 bg-gray-50">
-                <button onclick="setSettingsTab('store')" id="stabStore" class="py-3 px-4 text-xs font-bold uppercase tracking-wider border-b-2 border-[#dc2626] text-[#dc2626]">Dados da Loja, Nuvem &amp; IA</button>
+                <button onclick="setSettingsTab('store')" id="stabStore" class="py-3 px-4 text-xs font-bold uppercase tracking-wider border-b-2 border-[#dc2626] text-[#dc2626]">Dados da Loja, Banco &amp; IA</button>
                 <button onclick="setSettingsTab('lists')" id="stabLists" class="py-3 px-4 text-xs font-bold uppercase tracking-wider border-b-2 border-transparent text-gray-500">Plataformas &amp; Fornecedores</button>
             </div>
 
@@ -493,13 +493,15 @@
 
                     <div class="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 space-y-2">
                         <label class="text-xs font-extrabold uppercase tracking-wider text-emerald-800 flex items-center gap-1.5">
-                            <i data-lucide="cloud" class="w-4 h-4"></i>
-                            URL de Sincronização (Google Sheets / Apps Script)
+                            <i data-lucide="database" class="w-4 h-4"></i>
+                            Supabase URL &amp; Publishable Key
                         </label>
-                        <input id="sheetsSyncUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec"
-                            class="w-full px-3.5 py-2.5 rounded-xl border border-emerald-200 bg-white text-xs font-mono focus:outline-none focus:border-emerald-600">
+                        <input id="supabaseUrlInput" type="url" placeholder="https://crsqdtaintxhmsojlrlp.supabase.co"
+                            class="w-full px-3.5 py-2 rounded-xl border border-emerald-200 bg-white text-xs font-mono focus:outline-none focus:border-emerald-600">
+                        <input id="supabaseKeyInput" type="text" placeholder="sb_publishable_..."
+                            class="w-full px-3.5 py-2 rounded-xl border border-emerald-200 bg-white text-xs font-mono focus:outline-none focus:border-emerald-600">
                         <p class="text-[11px] text-emerald-900/80">
-                            Todos os cadastros, vendas e configurações são enviados leves (sem fotos pesadas) para sincronizar na hora entre Chrome, Safari e outros dispositivos.
+                            Tabela usada: <code class="font-mono">public.dcn_state</code> (registro <code class="font-mono">dcn_informatica</code>).
                         </p>
                     </div>
 
@@ -514,7 +516,7 @@
                         <input id="geminiApiKey" type="password" placeholder="Cole sua chave AIzaSy... aqui"
                             class="w-full px-3.5 py-2.5 rounded-xl border border-red-200 bg-white text-sm font-mono focus:outline-none focus:border-[#dc2626]">
                         <p class="text-[11px] text-gray-600">
-                            Salva <strong>somente neste navegador</strong> e nunca é enviada para a planilha nem exposta no GitHub.
+                            Salva <strong>somente neste navegador</strong> e nunca é enviada para o banco nem exposta no GitHub.
                         </p>
                     </div>
 
@@ -553,11 +555,11 @@
             </div>
             <p class="text-xs text-gray-500">Baixe um JSON completo (inclui fotos e logo) para migrar entre iPhone e PC ou manter cópia segura.</p>
             <div class="space-y-2.5">
-                <button onclick="syncPushToSheets(true)" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold flex items-center justify-center gap-2">
-                    <i data-lucide="cloud-upload" class="w-4 h-4"></i> Forçar Envio para o Google Sheets
+                <button onclick="syncPushToSupabase(true)" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold flex items-center justify-center gap-2">
+                    <i data-lucide="cloud-upload" class="w-4 h-4"></i> Forçar Envio para o Supabase
                 </button>
-                <button onclick="syncPullFromSheets(true)" class="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold flex items-center justify-center gap-2">
-                    <i data-lucide="cloud-download" class="w-4 h-4"></i> Puxar Dados da Nuvem Agora
+                <button onclick="syncPullFromSupabase(true)" class="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold flex items-center justify-center gap-2">
+                    <i data-lucide="cloud-download" class="w-4 h-4"></i> Puxar Dados do Supabase Agora
                 </button>
                 <button onclick="exportBackupJSON()" class="w-full py-3 rounded-xl bg-gray-900 hover:bg-black text-white text-sm font-bold flex items-center justify-center gap-2">
                     <i data-lucide="download" class="w-4 h-4"></i> Baixar Backup JSON (com fotos)
@@ -583,8 +585,12 @@
 
     <script>
         const STORAGE_KEY = 'dcn_controle_compras_v7';
-        const SYNC_URL_KEY = 'dcn_sheets_sync_url';
-        const DEFAULT_SYNC_URL = 'https://script.google.com/macros/s/AKfycbyrXbaN-QZTPlyfaJqAmc143pa46U6_w2HuFfmmu958VnzmOaPLq8tGVeVTrDNGoTzp/exec';
+        const SB_URL_KEY = 'dcn_supabase_url';
+        const SB_KEY_STORAGE = 'dcn_supabase_publishable_key';
+        const DEFAULT_SUPABASE_URL = 'https://crsqdtaintxhmsojlrlp.supabase.co';
+        const DEFAULT_SUPABASE_KEY = 'sb_publishable_IMlKvzttoqRodm1Peic6ag_CsMMjMEk';
+        const SUPABASE_ROW_ID = 'dcn_informatica';
+
         const IDB_NAME = 'dcn_compras_idb';
         const IDB_STORE = 'state_store';
 
@@ -610,6 +616,17 @@
         let currentTab = 'pending';
         let tempPhotos = [];
         let isSyncing = false;
+
+        function getSupabaseConfig() {
+            const url = (localStorage.getItem(SB_URL_KEY) || '').trim() || DEFAULT_SUPABASE_URL;
+            const key = (localStorage.getItem(SB_KEY_STORAGE) || '').trim() || DEFAULT_SUPABASE_KEY;
+            return { url: url.replace(/\/+$/, ''), key };
+        }
+
+        function setSupabaseConfig(url, key) {
+            localStorage.setItem(SB_URL_KEY, (url || '').trim().replace(/\/+$/, ''));
+            localStorage.setItem(SB_KEY_STORAGE, (key || '').trim());
+        }
 
         function openIDB() {
             return new Promise((resolve, reject) => {
@@ -648,15 +665,6 @@
             }
         }
 
-        function getSyncUrl() {
-            const saved = (localStorage.getItem(SYNC_URL_KEY) || '').trim();
-            return saved || DEFAULT_SYNC_URL;
-        }
-
-        function setSyncUrl(url) {
-            localStorage.setItem(SYNC_URL_KEY, (url || '').trim());
-        }
-
         function setSyncBadge(status, label) {
             const badge = document.getElementById('syncBadge');
             const dot = document.getElementById('syncDot');
@@ -684,32 +692,43 @@
             return fallbackMap[item?.id] || [];
         }
 
-        async function syncPullFromSheets(showAlert = false) {
-            const url = getSyncUrl();
-            if (!url || isSyncing) return;
+        async function syncPullFromSupabase(showAlert = false) {
+            const { url, key } = getSupabaseConfig();
+            if (!url || !key || isSyncing) return;
             isSyncing = true;
             setSyncBadge('loading', 'Sincronizando...');
             try {
-                // Evita cache do navegador no GET usando timestamp
-                const sep = url.includes('?') ? '&' : '?';
-                const res = await fetch(`${url}${sep}_t=${Date.now()}`, { method: 'GET', cache: 'no-store' });
-                const json = await res.json();
-                if (json && json.ok && json.data && Array.isArray(json.data.purchases)) {
+                const endpoint = `${url}/rest/v1/dcn_state?id=eq.${encodeURIComponent(SUPABASE_ROW_ID)}&select=payload,updated_at`;
+                const res = await fetch(endpoint, {
+                    method: 'GET',
+                    cache: 'no-store',
+                    headers: {
+                        apikey: key,
+                        Authorization: `Bearer ${key}`
+                    }
+                });
+                if (!res.ok) {
+                    const errText = await res.text().catch(() => '');
+                    throw new Error(`HTTP ${res.status} ${errText}`);
+                }
+                const rows = await res.json();
+                const payload = rows?.[0]?.payload;
+                if (payload && Array.isArray(payload.purchases)) {
                     const localPhotosMap = {};
                     state.purchases.forEach(p => {
                         if (p.id && Array.isArray(p.photos) && p.photos.length) localPhotosMap[p.id] = p.photos;
                     });
-                    const remoteStore = json.data.store || {};
+                    const remoteStore = payload.store || {};
                     const mergedLogo = remoteStore.logo || remoteStore.logoUrl || state.store.logo || '';
                     const mergedApiKey = state.store.geminiApiKey || remoteStore.geminiApiKey || '';
 
                     state = {
-                        purchases: json.data.purchases.map(p => ({
+                        purchases: payload.purchases.map(p => ({
                             ...p,
                             photos: normalizePhotos(p, localPhotosMap)
                         })),
-                        platforms: Array.isArray(json.data.platforms) && json.data.platforms.length ? json.data.platforms : state.platforms,
-                        suppliers: Array.isArray(json.data.suppliers) && json.data.suppliers.length ? json.data.suppliers : state.suppliers,
+                        platforms: Array.isArray(payload.platforms) && payload.platforms.length ? payload.platforms : state.platforms,
+                        suppliers: Array.isArray(payload.suppliers) && payload.suppliers.length ? payload.suppliers : state.suppliers,
                         store: {
                             ...DEFAULT_STORE,
                             ...remoteStore,
@@ -720,27 +739,26 @@
                     persistLocalOnly(state);
                     applyStoreBranding();
                     renderPurchases();
-                    setSyncBadge('ok', 'Nuvem OK');
-                    if (showAlert) alert('Dados atualizados direto da nuvem!');
+                    setSyncBadge('ok', 'Supabase OK');
+                    if (showAlert) alert('Dados atualizados direto do Supabase!');
                 } else {
-                    setSyncBadge('ok', 'Nuvem OK');
-                    if (showAlert) alert('Conectado ao Google Sheets! A planilha ainda está vazia.');
+                    setSyncBadge('ok', 'Supabase OK');
+                    if (showAlert) alert('Conectado ao Supabase! Ainda não há registros salvos na tabela dcn_state.');
                 }
             } catch (err) {
-                console.error('Falha ao puxar da planilha:', err);
-                setSyncBadge('warn', 'Offline');
-                if (showAlert) alert('Não foi possível conectar ao Google Sheets agora. Seus dados locais continuam salvos.');
+                console.error('Falha ao puxar do Supabase:', err);
+                setSyncBadge('warn', 'Erro DB');
+                if (showAlert) alert(`Erro ao ler do Supabase: ${err.message}\nVerifique se a tabela public.dcn_state existe e se as políticas RLS permitem leitura/escrita.`);
             } finally {
                 isSyncing = false;
             }
         }
 
-        async function syncPushToSheets(showAlert = false) {
-            const url = getSyncUrl();
-            if (!url) return;
+        async function syncPushToSupabase(showAlert = false) {
+            const { url, key } = getSupabaseConfig();
+            if (!url || !key) return;
             setSyncBadge('loading', 'Salvando...');
 
-            // Payload leve (SEM base64 de fotos/logo) para nunca estourar o limite do Google Sheets / Apps Script
             const lightPayload = {
                 updatedAt: new Date().toISOString(),
                 platforms: state.platforms,
@@ -766,18 +784,31 @@
             };
 
             try {
-                await fetch(url, {
+                const endpoint = `${url}/rest/v1/dcn_state?on_conflict=id`;
+                const res = await fetch(endpoint, {
                     method: 'POST',
-                    mode: 'no-cors',
-                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                    body: JSON.stringify(lightPayload)
+                    headers: {
+                        apikey: key,
+                        Authorization: `Bearer ${key}`,
+                        'Content-Type': 'application/json',
+                        Prefer: 'resolution=merge-duplicates,return=minimal'
+                    },
+                    body: JSON.stringify([{
+                        id: SUPABASE_ROW_ID,
+                        payload: lightPayload,
+                        updated_at: new Date().toISOString()
+                    }])
                 });
-                setSyncBadge('ok', 'Nuvem OK');
-                if (showAlert) alert('Dados salvos na nuvem com sucesso! Abra no outro navegador e clique em Nuvem para atualizar.');
+                if (!res.ok) {
+                    const errText = await res.text().catch(() => '');
+                    throw new Error(`HTTP ${res.status} ${errText}`);
+                }
+                setSyncBadge('ok', 'Supabase OK');
+                if (showAlert) alert('Dados salvos no Supabase com sucesso!');
             } catch (err) {
-                console.error('Falha ao enviar para a planilha:', err);
-                setSyncBadge('warn', 'Offline');
-                if (showAlert) alert('Erro ao enviar para o Google Sheets.');
+                console.error('Falha ao enviar para o Supabase:', err);
+                setSyncBadge('warn', 'Erro DB');
+                if (showAlert) alert(`Erro ao salvar no Supabase: ${err.message}\nVerifique se a tabela public.dcn_state existe e se o RLS permite INSERT/UPDATE.`);
             }
         }
 
@@ -875,7 +906,7 @@
 
         function saveData() {
             persistLocalOnly(state);
-            syncPushToSheets(false);
+            syncPushToSupabase(false);
         }
 
         function applyStoreBranding() {
@@ -1473,13 +1504,15 @@
 
         function openSettingsModal() {
             const s = state.store;
+            const sb = getSupabaseConfig();
             document.getElementById('storeName').value = s.name || '';
             document.getElementById('storeSubtitle').value = s.subtitle || '';
             document.getElementById('storeCnpj').value = s.cnpj || '';
             document.getElementById('storePhone').value = s.phone || '';
             document.getElementById('storeEmail').value = s.email || '';
             document.getElementById('storeAddress').value = s.address || '';
-            document.getElementById('sheetsSyncUrl').value = getSyncUrl();
+            document.getElementById('supabaseUrlInput').value = sb.url;
+            document.getElementById('supabaseKeyInput').value = sb.key;
             document.getElementById('geminiApiKey').value = s.geminiApiKey || '';
             const preview = document.getElementById('settingsLogoPreview');
             const ph = document.getElementById('settingsLogoPlaceholder');
@@ -1531,7 +1564,10 @@
             state.store.phone = document.getElementById('storePhone').value.trim();
             state.store.email = document.getElementById('storeEmail').value.trim();
             state.store.address = document.getElementById('storeAddress').value.trim();
-            setSyncUrl(document.getElementById('sheetsSyncUrl').value.trim());
+            setSupabaseConfig(
+                document.getElementById('supabaseUrlInput').value.trim(),
+                document.getElementById('supabaseKeyInput').value.trim()
+            );
             state.store.geminiApiKey = document.getElementById('geminiApiKey').value.trim();
             saveData();
             applyStoreBranding();
@@ -1635,20 +1671,19 @@
             resetSearchInput();
             renderPurchases();
             lucide.createIcons();
-            await syncPullFromSheets(false);
+            await syncPullFromSupabase(false);
             setTimeout(() => {
                 resetSearchInput();
                 renderPurchases();
             }, 400);
 
-            // Sincroniza automaticamente a cada 30 segundos e ao voltar para a aba/app
             setInterval(() => {
-                if (document.visibilityState === 'visible') syncPullFromSheets(false);
+                if (document.visibilityState === 'visible') syncPullFromSupabase(false);
             }, 30000);
             document.addEventListener('visibilitychange', () => {
-                if (document.visibilityState === 'visible') syncPullFromSheets(false);
+                if (document.visibilityState === 'visible') syncPullFromSupabase(false);
             });
-            window.addEventListener('focus', () => syncPullFromSheets(false));
+            window.addEventListener('focus', () => syncPullFromSupabase(false));
         });
     </script>
 </body>
