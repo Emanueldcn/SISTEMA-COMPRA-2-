@@ -49,9 +49,16 @@
                         <i id="headerLogoIcon" data-lucide="cpu" class="w-7 h-7 text-white"></i>
                     </div>
                     <div class="min-w-0">
-                        <h1 id="headerStoreName" class="font-extrabold text-xl sm:text-2xl leading-tight tracking-tight text-gray-900 truncate">
-                            DCN <span class="text-[#dc2626]">Informática</span>
-                        </h1>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <h1 id="headerStoreName" class="font-extrabold text-xl sm:text-2xl leading-tight tracking-tight text-gray-900 truncate">
+                                DCN <span class="text-[#dc2626]">Informática</span>
+                            </h1>
+                            <span id="syncBadge" onclick="syncPullFromSheets(true)" title="Clique para sincronizar agora"
+                                class="cursor-pointer inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-gray-100 text-gray-600 border border-gray-200">
+                                <span id="syncDot" class="w-2 h-2 rounded-full bg-gray-400"></span>
+                                <span id="syncText">Nuvem</span>
+                            </span>
+                        </div>
                         <p id="headerStoreSubtitle" class="text-xs text-gray-500 font-medium truncate">
                             Controle de Compras, Estoque &amp; Garantia
                         </p>
@@ -80,6 +87,9 @@
 
                 <!-- Ações Mobile (Ícones) -->
                 <div class="flex md:hidden items-center gap-1.5">
+                    <button onclick="syncPullFromSheets(true)" title="Sincronizar com Google Drive" class="p-2.5 rounded-xl border border-gray-200 bg-white text-gray-700">
+                        <i data-lucide="refresh-cw" class="w-5 h-5 text-emerald-600"></i>
+                    </button>
                     <button onclick="openSettingsModal()" title="Configurações & Loja" class="p-2.5 rounded-xl border border-gray-200 bg-white text-gray-700">
                         <i data-lucide="settings" class="w-5 h-5 text-[#dc2626]"></i>
                     </button>
@@ -428,7 +438,7 @@
         </div>
     </div>
 
-    <!-- Modal: Configurações & Loja (com Chave da API do Gemini) -->
+    <!-- Modal: Configurações & Loja -->
     <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
         <div class="bg-white w-full max-w-2xl rounded-2xl shadow-2xl max-h-[92vh] flex flex-col overflow-hidden fade-in">
             <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
@@ -440,12 +450,11 @@
             </div>
 
             <div class="flex border-b border-gray-200 px-6 bg-gray-50">
-                <button onclick="setSettingsTab('store')" id="stabStore" class="py-3 px-4 text-xs font-bold uppercase tracking-wider border-b-2 border-[#dc2626] text-[#dc2626]">Dados da Loja &amp; IA</button>
+                <button onclick="setSettingsTab('store')" id="stabStore" class="py-3 px-4 text-xs font-bold uppercase tracking-wider border-b-2 border-[#dc2626] text-[#dc2626]">Dados da Loja, Nuvem &amp; IA</button>
                 <button onclick="setSettingsTab('lists')" id="stabLists" class="py-3 px-4 text-xs font-bold uppercase tracking-wider border-b-2 border-transparent text-gray-500">Plataformas &amp; Fornecedores</button>
             </div>
 
             <div class="p-6 overflow-y-auto flex-1 space-y-5">
-                <!-- Aba: Dados da Loja + Logo + Gemini API Key -->
                 <div id="settingsStorePane" class="space-y-4">
                     <div class="flex flex-col sm:flex-row items-center gap-4 bg-gray-50 p-4 rounded-2xl border border-gray-200">
                         <div class="h-20 w-36 rounded-xl bg-white border border-gray-200 flex items-center justify-center overflow-hidden p-2">
@@ -491,6 +500,19 @@
                         </div>
                     </div>
 
+                    <!-- URL de Sincronização Google Drive / Sheets -->
+                    <div class="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 space-y-2">
+                        <label class="text-xs font-extrabold uppercase tracking-wider text-emerald-800 flex items-center gap-1.5">
+                            <i data-lucide="cloud" class="w-4 h-4"></i>
+                            URL de Sincronização (Google Sheets / Drive)
+                        </label>
+                        <input id="sheetsSyncUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec"
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-emerald-200 bg-white text-xs font-mono focus:outline-none focus:border-emerald-600">
+                        <p class="text-[11px] text-emerald-900/80">
+                            Já configurada com a sua planilha. Todas as compras, vendas, clientes e S/N são salvos automaticamente na nuvem.
+                        </p>
+                    </div>
+
                     <!-- Configuração da Chave da API do Gemini -->
                     <div class="bg-red-50/60 border border-red-200 rounded-2xl p-4 space-y-2">
                         <div class="flex items-center justify-between gap-2">
@@ -503,11 +525,11 @@
                         <input id="geminiApiKey" type="password" placeholder="Cole sua chave AIzaSy... aqui"
                             class="w-full px-3.5 py-2.5 rounded-xl border border-red-200 bg-white text-sm font-mono focus:outline-none focus:border-[#dc2626]">
                         <p class="text-[11px] text-gray-600">
-                            A chave fica salva <strong>somente neste navegador</strong> (`localStorage`) e nunca é exposta no código público do GitHub.
+                            Salva <strong>somente neste navegador</strong> (`localStorage`) e nunca é enviada para a planilha nem exposta no GitHub.
                         </p>
                     </div>
 
-                    <button onclick="saveStoreSettings()" class="w-full py-3 rounded-xl bg-[#dc2626] hover:bg-red-700 text-white text-sm font-bold transition">Salvar Dados da Loja &amp; Chave IA</button>
+                    <button onclick="saveStoreSettings()" class="w-full py-3 rounded-xl bg-[#dc2626] hover:bg-red-700 text-white text-sm font-bold transition">Salvar Configurações</button>
                 </div>
 
                 <!-- Aba: Plataformas e Fornecedores -->
@@ -541,8 +563,11 @@
                 <h2 class="text-lg font-extrabold text-gray-900">Backup &amp; Exportação</h2>
                 <button onclick="closeBackupModal()" class="p-2 rounded-lg text-gray-400 hover:bg-gray-100"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
-            <p class="text-xs text-gray-500">Baixe um backup JSON completo (compras, vendas, clientes e dados da loja) para nunca perder seus registros.</p>
+            <p class="text-xs text-gray-500">Seus dados já sincronizam com o Google Drive, mas você também pode baixar uma cópia local em JSON ou CSV.</p>
             <div class="space-y-2.5">
+                <button onclick="syncPushToSheets(true)" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold flex items-center justify-center gap-2">
+                    <i data-lucide="cloud-upload" class="w-4 h-4"></i> Forçar Envio para o Google Sheets
+                </button>
                 <button onclick="exportBackupJSON()" class="w-full py-3 rounded-xl bg-gray-900 hover:bg-black text-white text-sm font-bold flex items-center justify-center gap-2">
                     <i data-lucide="download" class="w-4 h-4"></i> Baixar Backup JSON
                 </button>
@@ -566,4 +591,105 @@
     <div id="printReceiptArea" class="hidden"></div>
 
     <script>
-        const STORAGE_
+        const STORAGE_KEY = 'dcn_controle_compras_v5';
+        const SYNC_URL_KEY = 'dcn_sheets_sync_url';
+        const DEFAULT_SYNC_URL = 'https://script.google.com/macros/s/AKfycbyrXbaN-QZTPlyfaJqAmc143pa46U6_w2HuFfmmu958VnzmOaPLq8tGVeVTrDNGoTzp/exec';
+
+        const DEFAULT_STORE = {
+            name: 'DCN Informática',
+            subtitle: 'Controle de Compras, Estoque & Garantia',
+            cnpj: '',
+            phone: '(85) 98740-3422',
+            email: '',
+            address: 'Rua Rio Araguaia, 862, Jardim Iracema, Fortaleza - CE',
+            logo: '',
+            geminiApiKey: ''
+        };
+        const DEFAULT_PLATFORMS = ['Mercado Livre', 'Shopee', 'AliExpress', 'Amazon', 'Kabum', 'Pichau', 'Distribuidor Local', 'OLX'];
+        const DEFAULT_SUPPLIERS = ['Não informado', 'Fornecedor Local'];
+
+        let state = {
+            purchases: [],
+            platforms: [...DEFAULT_PLATFORMS],
+            suppliers: [...DEFAULT_SUPPLIERS],
+            store: { ...DEFAULT_STORE }
+        };
+        let currentTab = 'pending';
+        let tempPhotos = [];
+
+        function getSyncUrl() {
+            const saved = (localStorage.getItem(SYNC_URL_KEY) || '').trim();
+            return saved || DEFAULT_SYNC_URL;
+        }
+
+        function setSyncUrl(url) {
+            localStorage.setItem(SYNC_URL_KEY, (url || '').trim());
+        }
+
+        function setSyncBadge(status, label) {
+            const badge = document.getElementById('syncBadge');
+            const dot = document.getElementById('syncDot');
+            const text = document.getElementById('syncText');
+            if (!badge || !dot || !text) return;
+            text.textContent = label;
+            badge.className = 'cursor-pointer inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold border ';
+            dot.className = 'w-2 h-2 rounded-full ';
+            if (status === 'ok') {
+                badge.className += 'bg-emerald-50 text-emerald-700 border-emerald-200';
+                dot.className += 'bg-emerald-500';
+            } else if (status === 'loading') {
+                badge.className += 'bg-blue-50 text-blue-700 border-blue-200';
+                dot.className += 'bg-blue-500 animate-pulse';
+            } else {
+                badge.className += 'bg-amber-50 text-amber-700 border-amber-200';
+                dot.className += 'bg-amber-500';
+            }
+        }
+
+        async function syncPullFromSheets(showAlert = false) {
+            const url = getSyncUrl();
+            if (!url) return;
+            setSyncBadge('loading', 'Sincronizando...');
+            try {
+                const res = await fetch(url, { method: 'GET' });
+                const json = await res.json();
+                if (json && json.ok && json.data && Array.isArray(json.data.purchases)) {
+                    const localPhotosMap = {};
+                    state.purchases.forEach(p => {
+                        if (p.id && Array.isArray(p.photos) && p.photos.length) localPhotosMap[p.id] = p.photos;
+                    });
+                    state = {
+                        purchases: json.data.purchases.map(p => ({
+                            ...p,
+                            photos: (Array.isArray(p.photos) && p.photos.length) ? p.photos : (localPhotosMap[p.id] || [])
+                        })),
+                        platforms: Array.isArray(json.data.platforms) && json.data.platforms.length ? json.data.platforms : state.platforms,
+                        suppliers: Array.isArray(json.data.suppliers) && json.data.suppliers.length ? json.data.suppliers : state.suppliers,
+                        store: {
+                            ...DEFAULT_STORE,
+                            ...(json.data.store || {}),
+                            logo: state.store.logo || '',
+                            geminiApiKey: state.store.geminiApiKey || ''
+                        }
+                    };
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+                    applyStoreBranding();
+                    renderPurchases();
+                    setSyncBadge('ok', 'Nuvem OK');
+                    if (showAlert) alert('Dados sincronizados com o Google Drive!');
+                } else {
+                    setSyncBadge('ok', 'Nuvem OK');
+                    if (showAlert) alert('Conectado ao Google Sheets! A planilha ainda está vazia.');
+                }
+            } catch (err) {
+                console.error('Falha ao puxar da planilha:', err);
+                setSyncBadge('warn', 'Offline');
+                if (showAlert) alert('Não foi possível conectar ao Google Sheets agora. Verifique sua internet.');
+            }
+        }
+
+        async function syncPushToSheets(showAlert = false) {
+            const url = getSyncUrl();
+            if (!url) return;
+            setSyncBadge('loading', 'Salvando...');
+            // Remove imagens base64 pesadas para não estourar o limite de
