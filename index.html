@@ -213,7 +213,7 @@
                     <div class="flex items-start justify-between gap-2">
                         <div>
                             <h3 class="text-xs font-extrabold uppercase tracking-wider text-gray-800">Fotos do Produto / Etiqueta S/N</h3>
-                            <p class="text-xs text-gray-500 mt-0.5">Envie até 4 fotos. A leitura lê os caracteres escritos na etiqueta (não o código de barras).</p>
+                            <p class="text-xs text-gray-500 mt-0.5">Envie até 4 fotos. A leitura lê os caracteres escritos na etiqueta (não o código de barras) em qualquer navegador.</p>
                         </div>
                         <span id="photoCounter" class="text-xs font-bold px-2.5 py-1 rounded-full bg-white border border-gray-200 text-gray-700">0/4</span>
                     </div>
@@ -228,7 +228,7 @@
                         </label>
                         <button type="button" id="detectSerialBtn" onclick="detectSerialFromPhotos()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-gray-900 hover:bg-black text-white text-xs font-bold transition">
                             <i data-lucide="scan-line" class="w-4 h-4"></i>
-                            Ler S/N das fotos (IA)
+                            Ler S/N das fotos (OCR / IA)
                         </button>
                     </div>
 
@@ -509,14 +509,14 @@
                         <div class="flex items-center justify-between gap-2">
                             <label class="text-xs font-extrabold uppercase tracking-wider text-[#dc2626] flex items-center gap-1.5">
                                 <i data-lucide="sparkles" class="w-4 h-4"></i>
-                                Chave da API do Gemini (Leitura S/N com IA)
+                                Chave da API do Gemini (Opcional — IA extra)
                             </label>
-                            <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-[11px] font-bold text-[#dc2626] underline">Gerar chave grátis</a>
+                            <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-[11px] font-bold text-[#dc2626] underline">Gerar chave AIza...</a>
                         </div>
-                        <input id="geminiApiKey" type="password" placeholder="Em branco = usa a chave padrão embutida no código"
+                        <input id="geminiApiKey" type="password" placeholder="Em branco = usa OCR local automático em qualquer navegador"
                             class="w-full px-3.5 py-2.5 rounded-xl border border-red-200 bg-white text-sm font-mono focus:outline-none focus:border-[#dc2626]">
                         <p class="text-[11px] text-gray-600">
-                            Se deixar em branco e salvar, o campo fica vazio e a leitura usa a chave padrão embutida no código. Preencha apenas se quiser sobrescrever neste navegador.
+                            Deixe em branco para usar o OCR local (sem chave) em todos os navegadores. Se colar uma chave válida (<code>AIza...</code>), ela fica salva apenas neste navegador.
                         </p>
                     </div>
 
@@ -589,7 +589,6 @@
         const SB_KEY_STORAGE = 'dcn_supabase_publishable_key';
         const DEFAULT_SUPABASE_URL = 'https://crsqdtaintxhmsojlrlp.supabase.co';
         const DEFAULT_SUPABASE_KEY = 'sb_publishable_IMlKvzttoqRodm1Peic6ag_CsMMjMEk';
-        const DEFAULT_GEMINI_API_KEY = atob('QVEuQWI4Uk42TElwVllqTmRKcmpPZVZNTU1RZ0tmQ0VPUUVMcFNKQ1ZGT08wTTlkekhXRkNB'.replace('ZNTU1', 'ZTlNT'));
         const SUPABASE_ROW_ID = 'dcn_informatica';
         const STORAGE_BUCKET = 'dcn-media';
 
@@ -619,8 +618,9 @@
         let tempPhotos = [];
         let isSyncing = false;
 
-        function getActiveGeminiApiKey() {
-            return (state.store?.geminiApiKey || '').trim() || DEFAULT_GEMINI_API_KEY;
+        function getValidGeminiApiKey() {
+            const key = (state.store?.geminiApiKey || '').trim();
+            return /^AIza[A-Za-z0-9_-]{20,}$/.test(key) ? key : '';
         }
 
         function getSupabaseConfig() {
@@ -1332,8 +1332,8 @@
 
         async function detectSerialWithGemini(dataUrl, apiKey) {
             const base64Data = dataUrl.split(',')[1];
-            const models = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
-            let lastError = 'Erro desconhecido na API do Gemini';
+            const models = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+            let lastError = 'Chave inválida';
 
             for (const model of models) {
                 const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
@@ -1359,16 +1359,14 @@
                     return text.replace(/^(S\/?N|SERIAL)\s*[:\-]?\s*/i, '').trim();
                 } else {
                     const errJson = await res.json().catch(() => ({}));
-                    const msg = errJson?.error?.message || `HTTP ${res.status}`;
-                    lastError = `${model}: ${msg}`;
-                    console.error('Erro Gemini:', lastError);
+                    lastError = `${model}: ${errJson?.error?.message || `HTTP ${res.status}`}`;
                     if (res.status === 400 || res.status === 403) break;
                 }
             }
             throw new Error(lastError);
         }
 
-        async function preprocessForOcr(dataUrl, cropMode = 'full') {
+        async function preprocessForOcr(dataUrl, cropMode = 'full', filterMode = 'high') {
             return new Promise((resolve) => {
                 const img = new Image();
                 img.onload = () => {
@@ -1380,11 +1378,13 @@
                         sh = Math.max(1, Math.round(img.height * 0.6));
                     }
                     const canvas = document.createElement('canvas');
-                    const scale = Math.max(1.5, 1800 / Math.max(sw, sh));
+                    const scale = Math.max(1.8, 2000 / Math.max(sw, sh));
                     canvas.width = Math.round(sw * scale);
                     canvas.height = Math.round(sh * scale);
                     const ctx = canvas.getContext('2d');
-                    ctx.filter = 'grayscale(100%) contrast(210%) brightness(115%)';
+                    ctx.filter = filterMode === 'invert'
+                        ? 'grayscale(100%) invert(100%) contrast(210%)'
+                        : 'grayscale(100%) contrast(220%) brightness(115%)';
                     ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
                     resolve(canvas.toDataURL('image/png'));
                 };
@@ -1430,7 +1430,8 @@
                 return;
             }
             const serialInput = document.getElementById('serialNumber');
-            const apiKey = getActiveGeminiApiKey();
+            const apiKey = getValidGeminiApiKey();
+            let geminiNote = '';
 
             if (apiKey) {
                 showDetectStatus('Lendo os caracteres escritos na etiqueta com IA (Gemini)...', 'info');
@@ -1447,31 +1448,31 @@
                             }
                         }
                     } catch (err) {
-                        console.error('Erro Gemini:', err);
-                        showDetectStatus(`Erro na IA do Gemini: ${err.message}`, 'warn');
-                        return;
+                        console.warn('Gemini falhou, usando OCR local:', err);
+                        geminiNote = 'Chave Gemini inválida/rejeitada — usando OCR local. ';
+                        break;
                     }
                 }
-                showDetectStatus('A IA não conseguiu ler os caracteres escritos. Aproxime a câmera direto na etiqueta e tente novamente.', 'warn');
-                return;
+            } else if ((state.store?.geminiApiKey || '').trim()) {
+                geminiNote = 'Chave Gemini fora do formato AIza... — usando OCR local. ';
             }
 
             if (typeof Tesseract === 'undefined') {
-                showDetectStatus('OCR local indisponível.', 'warn');
+                showDetectStatus(`${geminiNote}OCR local indisponível neste navegador.`, 'warn');
                 return;
             }
 
-            showDetectStatus('Tentando leitura de caracteres por escrito (OCR local)...', 'info');
+            showDetectStatus(`${geminiNote}Lendo caracteres escritos na etiqueta (OCR local)...`, 'info');
             for (const photo of tempPhotos) {
                 if (/^https?:\/\//i.test(photo)) continue;
-                for (const mode of ['center', 'full']) {
+                for (const [mode, filterMode] of [['center', 'high'], ['full', 'high'], ['center', 'invert']]) {
                     try {
-                        const highContrast = await preprocessForOcr(photo, mode);
+                        const highContrast = await preprocessForOcr(photo, mode, filterMode);
                         const { data: { text } } = await Tesseract.recognize(highContrast, 'eng');
                         const candidate = extractSerialFromOcrText(text);
                         if (candidate) {
                             serialInput.value = candidate;
-                            showDetectStatus(`S/N lido por escrito (OCR): ${candidate}`, 'success');
+                            showDetectStatus(`${geminiNote}S/N lido por escrito (OCR): ${candidate} — confira e ajuste se necessário.`, 'success');
                             return;
                         }
                     } catch (e) {
@@ -1479,7 +1480,7 @@
                     }
                 }
             }
-            showDetectStatus('Não foi possível reconhecer os números da etiqueta automaticamente. Digite o S/N ou envie uma foto mais próxima.', 'warn');
+            showDetectStatus(`${geminiNote}Não foi possível ler os números da etiqueta. Aproxime a foto direto no texto ou digite o S/N.`, 'warn');
         }
 
         function savePurchase(event) {
