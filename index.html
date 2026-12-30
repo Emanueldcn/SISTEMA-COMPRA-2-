@@ -213,7 +213,7 @@
                     <div class="flex items-start justify-between gap-2">
                         <div>
                             <h3 class="text-xs font-extrabold uppercase tracking-wider text-gray-800">Fotos do Produto / Etiqueta S/N</h3>
-                            <p class="text-xs text-gray-500 mt-0.5">Envie até 4 fotos. Enviadas automaticamente para o Supabase Storage (bucket dcn-media).</p>
+                            <p class="text-xs text-gray-500 mt-0.5">Envie até 4 fotos. A leitura lê os caracteres escritos na etiqueta (não o código de barras).</p>
                         </div>
                         <span id="photoCounter" class="text-xs font-bold px-2.5 py-1 rounded-full bg-white border border-gray-200 text-gray-700">0/4</span>
                     </div>
@@ -1231,7 +1231,7 @@
             document.getElementById('liveTotalProfit').textContent = formatBRL(unitProfit * qty);
         }
 
-        function compressImage(file, maxW = 900, quality = 0.72) {
+        function compressImage(file, maxW = 1280, quality = 0.82) {
             return new Promise((resolve, reject) => {
                 const reader = new FileReader();
                 reader.onload = e => {
@@ -1291,6 +1291,36 @@
             el.classList.remove('hidden');
         }
 
+        function buildLabelCropVariants(dataUrl) {
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.onload = () => {
+                    const variants = [dataUrl];
+                    const crops = [
+                        { x: 0.08, y: 0.12, w: 0.84, h: 0.72 },
+                        { x: 0.15, y: 0.25, w: 0.70, h: 0.50 }
+                    ];
+                    for (const c of crops) {
+                        const sx = Math.round(img.width * c.x);
+                        const sy = Math.round(img.height * c.y);
+                        const sw = Math.max(1, Math.round(img.width * c.w));
+                        const sh = Math.max(1, Math.round(img.height * c.h));
+                        const canvas = document.createElement('canvas');
+                        const scale = Math.min(2, 1600 / Math.max(sw, sh));
+                        canvas.width = Math.round(sw * scale);
+                        canvas.height = Math.round(sh * scale);
+                        const ctx = canvas.getContext('2d');
+                        ctx.filter = 'contrast(135%) brightness(108%)';
+                        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+                        variants.push(canvas.toDataURL('image/jpeg', 0.88));
+                    }
+                    resolve(variants);
+                };
+                img.onerror = () => resolve([dataUrl]);
+                img.src = dataUrl;
+            });
+        }
+
         async function detectSerialWithGemini(dataUrl, apiKey) {
             const base64Data = dataUrl.split(',')[1];
             const models = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
@@ -1301,7 +1331,7 @@
                 const body = {
                     contents: [{
                         parts: [
-                            { text: 'Read the label in this image and return ONLY the exact serial number after S/N or SN. Do not include "S/N:", "SN:", spaces before/after, or any other text. If there is no serial number visible, reply NONE.' },
+                            { text: 'Ignore any barcode lines. Look ONLY at the printed/written characters on the label (letters, digits, hyphens) that represent the Serial Number (S/N, SN, Serial, or main hardware serial code). Return ONLY the exact written serial string, no prefix like "S/N:", no explanations. If unreadable, reply NONE.' },
                             { inline_data: { mime_type: 'image/jpeg', data: base64Data } }
                         ]
                     }]
@@ -1329,17 +1359,24 @@
             throw new Error(lastError);
         }
 
-        async function preprocessForOcr(dataUrl) {
+        async function preprocessForOcr(dataUrl, cropMode = 'full') {
             return new Promise((resolve) => {
                 const img = new Image();
                 img.onload = () => {
+                    let sx = 0, sy = 0, sw = img.width, sh = img.height;
+                    if (cropMode === 'center') {
+                        sx = Math.round(img.width * 0.1);
+                        sy = Math.round(img.height * 0.2);
+                        sw = Math.max(1, Math.round(img.width * 0.8));
+                        sh = Math.max(1, Math.round(img.height * 0.6));
+                    }
                     const canvas = document.createElement('canvas');
-                    const scale = Math.max(1, 1600 / Math.max(img.width, img.height));
-                    canvas.width = Math.round(img.width * scale);
-                    canvas.height = Math.round(img.height * scale);
+                    const scale = Math.max(1.5, 1800 / Math.max(sw, sh));
+                    canvas.width = Math.round(sw * scale);
+                    canvas.height = Math.round(sh * scale);
                     const ctx = canvas.getContext('2d');
-                    ctx.filter = 'grayscale(100%) contrast(180%) brightness(110%)';
-                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    ctx.filter = 'grayscale(100%) contrast(210%) brightness(115%)';
+                    ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
                     resolve(canvas.toDataURL('image/png'));
                 };
                 img.onerror = () => resolve(dataUrl);
@@ -1354,8 +1391,28 @@
                 .split(/MADE IN|MODELO|MODEL|PN|P\/N|\n/i)[0]
                 .trim()
                 .replace(/\s{2,}/g, ' ');
-            if (cleaned.length < 6 || !/\d/.test(cleaned)) return '';
+            if (cleaned.length < 5 || !/\d/.test(cleaned)) return '';
             return cleaned;
+        }
+
+        function extractSerialFromOcrText(text) {
+            if (!text) return '';
+            const labeled = text.match(/(?:S\s*\/?\s*N|SN|SERIAL(?:\s+NO\.?)?)\s*[:\-]?\s*([A-Z0-9][A-Z0-9\-]{4,30})/i);
+            const labeledClean = cleanSerialCandidate(labeled?.[1]);
+            if (labeledClean) return labeledClean;
+
+            const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+            for (const line of lines) {
+                const tokens = line.match(/[A-Z0-9]{2,}[-A-Z0-9]{4,}/gi) || [];
+                for (const tok of tokens) {
+                    const hasLetters = /[A-Z]/i.test(tok);
+                    const hasDigits = /\d/.test(tok);
+                    if (hasDigits && (hasLetters || tok.includes('-')) && tok.length >= 6) {
+                        return tok.toUpperCase();
+                    }
+                }
+            }
+            return '';
         }
 
         async function detectSerialFromPhotos() {
@@ -1367,15 +1424,18 @@
             const apiKey = (state.store.geminiApiKey || '').trim();
 
             if (apiKey) {
-                showDetectStatus('Analisando etiqueta com IA (Gemini)...', 'info');
+                showDetectStatus('Lendo os caracteres escritos na etiqueta com IA (Gemini)...', 'info');
                 for (const photo of tempPhotos) {
                     if (/^https?:\/\//i.test(photo)) continue;
                     try {
-                        const found = cleanSerialCandidate(await detectSerialWithGemini(photo, apiKey));
-                        if (found) {
-                            serialInput.value = found;
-                            showDetectStatus(`S/N identificado pela IA: ${found}`, 'success');
-                            return;
+                        const variants = await buildLabelCropVariants(photo);
+                        for (const variant of variants) {
+                            const found = cleanSerialCandidate(await detectSerialWithGemini(variant, apiKey));
+                            if (found) {
+                                serialInput.value = found;
+                                showDetectStatus(`S/N identificado por escrito (IA): ${found}`, 'success');
+                                return;
+                            }
                         }
                     } catch (err) {
                         console.error('Erro Gemini:', err);
@@ -1383,33 +1443,34 @@
                         return;
                     }
                 }
-                showDetectStatus('A IA analisou a foto mas não encontrou um S/N legível. Aproxime mais da etiqueta.', 'warn');
+                showDetectStatus('A IA não conseguiu ler os caracteres escritos. Aproxime a câmera direto na etiqueta e tente novamente.', 'warn');
                 return;
             }
 
             if (typeof Tesseract === 'undefined') {
-                showDetectStatus('Configure a chave do Gemini em Configurações & Loja para ler etiquetas.', 'warn');
+                showDetectStatus('Sem chave do Gemini e sem OCR carregado. Cole a chave do Gemini em Configurações & Loja.', 'warn');
                 return;
             }
 
-            showDetectStatus('Sem chave do Gemini: tentando OCR local...', 'info');
+            showDetectStatus('Sem chave do Gemini: lendo caracteres por escrito (OCR local)...', 'info');
             for (const photo of tempPhotos) {
                 if (/^https?:\/\//i.test(photo)) continue;
-                try {
-                    const highContrast = await preprocessForOcr(photo);
-                    const { data: { text } } = await Tesseract.recognize(highContrast, 'eng');
-                    const match = text.match(/(?:S\s*\/?\s*N|SN|SERIAL)\s*[:\-]?\s*([A-Z0-9][A-Z0-9\-\s]{5,32})/i);
-                    const candidate = cleanSerialCandidate(match?.[1]);
-                    if (candidate) {
-                        serialInput.value = candidate;
-                        showDetectStatus(`S/N encontrado (OCR): ${candidate}`, 'success');
-                        return;
+                for (const mode of ['center', 'full']) {
+                    try {
+                        const highContrast = await preprocessForOcr(photo, mode);
+                        const { data: { text } } = await Tesseract.recognize(highContrast, 'eng');
+                        const candidate = extractSerialFromOcrText(text);
+                        if (candidate) {
+                            serialInput.value = candidate;
+                            showDetectStatus(`S/N lido por escrito (OCR): ${candidate} — para maior precisão, cole a chave do Gemini em Configurações & Loja.`, 'success');
+                            return;
+                        }
+                    } catch (e) {
+                        console.error('Erro Tesseract:', e);
                     }
-                } catch (e) {
-                    console.error('Erro Tesseract:', e);
                 }
             }
-            showDetectStatus('Leitura automática imprecisa. Confira/digite o S/N ou cole a chave do Gemini.', 'warn');
+            showDetectStatus('Sem chave do Gemini e OCR não reconheceu os números da etiqueta. Cole a chave do Gemini em Configurações & Loja ou digite o S/N.', 'warn');
         }
 
         function savePurchase(event) {
