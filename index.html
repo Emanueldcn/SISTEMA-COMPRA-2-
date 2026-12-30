@@ -513,10 +513,10 @@
                             </label>
                             <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-[11px] font-bold text-[#dc2626] underline">Gerar chave AIza...</a>
                         </div>
-                        <input id="geminiApiKey" type="password" placeholder="Em branco = usa OCR local automático em qualquer navegador"
+                        <input id="geminiApiKey" type="password" autocomplete="new-password" placeholder="Deixe em branco para usar OCR local automático"
                             class="w-full px-3.5 py-2.5 rounded-xl border border-red-200 bg-white text-sm font-mono focus:outline-none focus:border-[#dc2626]">
                         <p class="text-[11px] text-gray-600">
-                            Deixe em branco para usar o OCR local (sem chave) em todos os navegadores. Se colar uma chave válida (<code>AIza...</code>), ela fica salva apenas neste navegador.
+                            Deixe em branco para usar o OCR local (sem chave) em todos os navegadores. Preencha apenas se quiser usar uma chave válida (<code>AIza...</code>) salva localmente neste aparelho.
                         </p>
                     </div>
 
@@ -584,7 +584,7 @@
     <div id="printReceiptArea" class="hidden"></div>
 
     <script>
-        const STORAGE_KEY = 'dcn_controle_compras_v7';
+        const STORAGE_KEY = 'dcn_controle_compras_v8';
         const SB_URL_KEY = 'dcn_supabase_url';
         const SB_KEY_STORAGE = 'dcn_supabase_publishable_key';
         const DEFAULT_SUPABASE_URL = 'https://crsqdtaintxhmsojlrlp.supabase.co';
@@ -791,7 +791,7 @@
                     });
                     const remoteStore = payload.store || {};
                     const mergedLogo = remoteStore.logo || remoteStore.logoUrl || state.store.logo || '';
-                    const mergedApiKey = (state.store.geminiApiKey ?? '').trim();
+                    const localApiKey = (state.store.geminiApiKey || '').trim();
 
                     state = {
                         purchases: payload.purchases.map(p => ({
@@ -804,7 +804,7 @@
                             ...DEFAULT_STORE,
                             ...remoteStore,
                             logo: mergedLogo,
-                            geminiApiKey: mergedApiKey
+                            geminiApiKey: /^AIza[A-Za-z0-9_-]{20,}$/.test(localApiKey) ? localApiKey : ''
                         }
                     };
                     persistLocalOnly(state);
@@ -941,6 +941,7 @@
 
         async function loadData() {
             const raw = localStorage.getItem(STORAGE_KEY)
+                || localStorage.getItem('dcn_controle_compras_v7')
                 || localStorage.getItem('dcn_controle_compras_v6')
                 || localStorage.getItem('dcn_controle_compras_v5')
                 || localStorage.getItem('dcn_controle_compras_v4')
@@ -950,13 +951,14 @@
             if (raw) {
                 try {
                     const parsed = JSON.parse(raw);
+                    const loadedKey = (parsed.store?.geminiApiKey || '').trim();
                     state.purchases = Array.isArray(parsed.purchases) ? parsed.purchases : [];
                     state.platforms = Array.isArray(parsed.platforms) && parsed.platforms.length ? parsed.platforms : [...DEFAULT_PLATFORMS];
                     state.suppliers = Array.isArray(parsed.suppliers) && parsed.suppliers.length ? parsed.suppliers : [...DEFAULT_SUPPLIERS];
                     state.store = {
                         ...DEFAULT_STORE,
                         ...(parsed.store || {}),
-                        geminiApiKey: (parsed.store?.geminiApiKey || '').trim()
+                        geminiApiKey: /^AIza[A-Za-z0-9_-]{20,}$/.test(loadedKey) ? loadedKey : ''
                     };
                 } catch (e) {
                     console.error('Erro ao ler localStorage:', e);
@@ -969,6 +971,7 @@
                 idbData.purchases.forEach(p => {
                     if (p.id && Array.isArray(p.photos) && p.photos.length) idbPhotosMap[p.id] = p.photos;
                 });
+                const idbKey = (idbData.store?.geminiApiKey || '').trim();
                 state.purchases = (state.purchases.length ? state.purchases : idbData.purchases).map(p => ({
                     ...p,
                     photos: (Array.isArray(p.photos) && p.photos.length) ? p.photos : (idbPhotosMap[p.id] || [])
@@ -980,7 +983,7 @@
                     ...state.store,
                     ...(idbData.store || {}),
                     logo: (idbData.store && idbData.store.logo) || state.store.logo || '',
-                    geminiApiKey: (idbData.store?.geminiApiKey ?? state.store.geminiApiKey ?? '').trim()
+                    geminiApiKey: /^AIza[A-Za-z0-9_-]{20,}$/.test(idbKey) ? idbKey : (state.store.geminiApiKey || '')
                 };
             }
 
@@ -1431,7 +1434,6 @@
             }
             const serialInput = document.getElementById('serialNumber');
             const apiKey = getValidGeminiApiKey();
-            let geminiNote = '';
 
             if (apiKey) {
                 showDetectStatus('Lendo os caracteres escritos na etiqueta com IA (Gemini)...', 'info');
@@ -1449,20 +1451,17 @@
                         }
                     } catch (err) {
                         console.warn('Gemini falhou, usando OCR local:', err);
-                        geminiNote = 'Chave Gemini inválida/rejeitada — usando OCR local. ';
                         break;
                     }
                 }
-            } else if ((state.store?.geminiApiKey || '').trim()) {
-                geminiNote = 'Chave Gemini fora do formato AIza... — usando OCR local. ';
             }
 
             if (typeof Tesseract === 'undefined') {
-                showDetectStatus(`${geminiNote}OCR local indisponível neste navegador.`, 'warn');
+                showDetectStatus('OCR local indisponível neste navegador.', 'warn');
                 return;
             }
 
-            showDetectStatus(`${geminiNote}Lendo caracteres escritos na etiqueta (OCR local)...`, 'info');
+            showDetectStatus('Lendo caracteres escritos na etiqueta (OCR local)...', 'info');
             for (const photo of tempPhotos) {
                 if (/^https?:\/\//i.test(photo)) continue;
                 for (const [mode, filterMode] of [['center', 'high'], ['full', 'high'], ['center', 'invert']]) {
@@ -1472,7 +1471,7 @@
                         const candidate = extractSerialFromOcrText(text);
                         if (candidate) {
                             serialInput.value = candidate;
-                            showDetectStatus(`${geminiNote}S/N lido por escrito (OCR): ${candidate} — confira e ajuste se necessário.`, 'success');
+                            showDetectStatus(`S/N lido por escrito (OCR): ${candidate} — confira e ajuste se necessário.`, 'success');
                             return;
                         }
                     } catch (e) {
@@ -1480,7 +1479,7 @@
                     }
                 }
             }
-            showDetectStatus(`${geminiNote}Não foi possível ler os números da etiqueta. Aproxime a foto direto no texto ou digite o S/N.`, 'warn');
+            showDetectStatus('Não foi possível ler os números da etiqueta. Aproxime a foto direto no texto ou digite o S/N.', 'warn');
         }
 
         function savePurchase(event) {
@@ -1654,6 +1653,7 @@
         function openSettingsModal() {
             const s = state.store;
             const sb = getSupabaseConfig();
+            const savedKey = (s.geminiApiKey || '').trim();
             document.getElementById('storeName').value = s.name || '';
             document.getElementById('storeSubtitle').value = s.subtitle || '';
             document.getElementById('storeCnpj').value = s.cnpj || '';
@@ -1662,7 +1662,7 @@
             document.getElementById('storeAddress').value = s.address || '';
             document.getElementById('supabaseUrlInput').value = sb.url;
             document.getElementById('supabaseKeyInput').value = sb.key;
-            document.getElementById('geminiApiKey').value = (s.geminiApiKey || '').trim();
+            document.getElementById('geminiApiKey').value = /^AIza[A-Za-z0-9_-]{20,}$/.test(savedKey) ? savedKey : '';
             const preview = document.getElementById('settingsLogoPreview');
             const ph = document.getElementById('settingsLogoPlaceholder');
             if (s.logo) {
@@ -1717,7 +1717,8 @@
                 document.getElementById('supabaseUrlInput').value.trim(),
                 document.getElementById('supabaseKeyInput').value.trim()
             );
-            state.store.geminiApiKey = document.getElementById('geminiApiKey').value.trim();
+            const rawKey = document.getElementById('geminiApiKey').value.trim();
+            state.store.geminiApiKey = /^AIza[A-Za-z0-9_-]{20,}$/.test(rawKey) ? rawKey : '';
             saveData();
             applyStoreBranding();
             closeSettingsModal();
@@ -1773,6 +1774,7 @@
                 try {
                     const parsed = JSON.parse(e.target.result);
                     if (Array.isArray(parsed.purchases)) {
+                        const importedKey = (parsed.store?.geminiApiKey || '').trim();
                         state = {
                             purchases: parsed.purchases,
                             platforms: parsed.platforms || [...DEFAULT_PLATFORMS],
@@ -1780,7 +1782,7 @@
                             store: {
                                 ...DEFAULT_STORE,
                                 ...(parsed.store || {}),
-                                geminiApiKey: (parsed.store?.geminiApiKey || '').trim()
+                                geminiApiKey: /^AIza[A-Za-z0-9_-]{20,}$/.test(importedKey) ? importedKey : ''
                             }
                         };
                         saveData();
