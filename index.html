@@ -213,7 +213,7 @@
                     <div class="flex items-start justify-between gap-2">
                         <div>
                             <h3 class="text-xs font-extrabold uppercase tracking-wider text-gray-800">Fotos do Produto / Etiqueta S/N</h3>
-                            <p class="text-xs text-gray-500 mt-0.5">Envie até 4 fotos. Salvas localmente no dispositivo (IndexedDB) para manter a sincronização rápida.</p>
+                            <p class="text-xs text-gray-500 mt-0.5">Envie até 4 fotos. Enviadas automaticamente para o Supabase Storage (bucket dcn-media).</p>
                         </div>
                         <span id="photoCounter" class="text-xs font-bold px-2.5 py-1 rounded-full bg-white border border-gray-200 text-gray-700">0/4</span>
                     </div>
@@ -501,7 +501,7 @@
                         <input id="supabaseKeyInput" type="text" placeholder="sb_publishable_..."
                             class="w-full px-3.5 py-2 rounded-xl border border-emerald-200 bg-white text-xs font-mono focus:outline-none focus:border-emerald-600">
                         <p class="text-[11px] text-emerald-900/80">
-                            Tabela usada: <code class="font-mono">public.dcn_state</code> (registro <code class="font-mono">dcn_informatica</code>).
+                            Tabela: <code class="font-mono">public.dcn_state</code> &bull; Bucket de fotos/logo: <code class="font-mono">dcn-media</code>.
                         </p>
                     </div>
 
@@ -553,10 +553,10 @@
                 <h2 class="text-lg font-extrabold text-gray-900">Backup &amp; Exportação</h2>
                 <button onclick="closeBackupModal()" class="p-2 rounded-lg text-gray-400 hover:bg-gray-100"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
-            <p class="text-xs text-gray-500">Baixe um JSON completo (inclui fotos e logo) para migrar entre iPhone e PC ou manter cópia segura.</p>
+            <p class="text-xs text-gray-500">Baixe um JSON completo (inclui fotos e logo) para cópia segura ou sincronize direto com o Supabase.</p>
             <div class="space-y-2.5">
                 <button onclick="syncPushToSupabase(true)" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold flex items-center justify-center gap-2">
-                    <i data-lucide="cloud-upload" class="w-4 h-4"></i> Forçar Envio para o Supabase
+                    <i data-lucide="cloud-upload" class="w-4 h-4"></i> Forçar Envio para o Supabase (com fotos)
                 </button>
                 <button onclick="syncPullFromSupabase(true)" class="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold flex items-center justify-center gap-2">
                     <i data-lucide="cloud-download" class="w-4 h-4"></i> Puxar Dados do Supabase Agora
@@ -590,6 +590,7 @@
         const DEFAULT_SUPABASE_URL = 'https://crsqdtaintxhmsojlrlp.supabase.co';
         const DEFAULT_SUPABASE_KEY = 'sb_publishable_IMlKvzttoqRodm1Peic6ag_CsMMjMEk';
         const SUPABASE_ROW_ID = 'dcn_informatica';
+        const STORAGE_BUCKET = 'dcn-media';
 
         const IDB_NAME = 'dcn_compras_idb';
         const IDB_STORE = 'state_store';
@@ -626,6 +627,70 @@
         function setSupabaseConfig(url, key) {
             localStorage.setItem(SB_URL_KEY, (url || '').trim().replace(/\/+$/, ''));
             localStorage.setItem(SB_KEY_STORAGE, (key || '').trim());
+        }
+
+        function buildStoragePublicUrl(path) {
+            const { url } = getSupabaseConfig();
+            return `${url}/storage/v1/object/public/${STORAGE_BUCKET}/${path}`;
+        }
+
+        async function uploadDataUrlToSupabaseStorage(dataUrl, folder = 'produtos') {
+            const { url, key } = getSupabaseConfig();
+            if (!url || !key || !dataUrl || !dataUrl.startsWith('data:')) return null;
+
+            const resBlob = await fetch(dataUrl);
+            const blob = await resBlob.blob();
+            const ext = (blob.type.split('/')[1] || 'jpg').replace('jpeg', 'jpg');
+            const fileName = `${folder}/${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
+
+            const uploadRes = await fetch(`${url}/storage/v1/object/${STORAGE_BUCKET}/${fileName}`, {
+                method: 'POST',
+                headers: {
+                    apikey: key,
+                    Authorization: `Bearer ${key}`,
+                    'Content-Type': blob.type || 'image/jpeg',
+                    'x-upsert': 'true'
+                },
+                body: blob
+            });
+
+            if (!uploadRes.ok) {
+                const errText = await uploadRes.text().catch(() => '');
+                throw new Error(`Upload Storage (${uploadRes.status}): ${errText}`);
+            }
+            return buildStoragePublicUrl(fileName);
+        }
+
+        async function syncPhotosAndLogoToStorage() {
+            if (state.store?.logo && state.store.logo.startsWith('data:')) {
+                try {
+                    const logoUrl = await uploadDataUrlToSupabaseStorage(state.store.logo, 'logo');
+                    if (logoUrl) state.store.logo = logoUrl;
+                } catch (err) {
+                    console.warn('Falha ao subir logo para o Storage:', err);
+                }
+            }
+
+            for (const item of state.purchases) {
+                const currentPhotos = Array.isArray(item.photos) ? item.photos : [];
+                const uploaded = [];
+                for (const photo of currentPhotos) {
+                    if (!photo) continue;
+                    if (/^https?:\/\//i.test(photo)) {
+                        uploaded.push(photo);
+                    } else if (photo.startsWith('data:')) {
+                        try {
+                            const publicUrl = await uploadDataUrlToSupabaseStorage(photo, `produtos/${item.id}`);
+                            uploaded.push(publicUrl || photo);
+                        } catch (err) {
+                            console.warn('Falha ao subir foto do produto para o Storage:', err);
+                            uploaded.push(photo);
+                        }
+                    }
+                }
+                item.photos = uploaded;
+                item.photoUrls = uploaded.filter(u => /^https?:\/\//i.test(u));
+            }
         }
 
         function openIDB() {
@@ -686,9 +751,10 @@
         }
 
         function normalizePhotos(item, fallbackMap) {
+            const remoteUrls = Array.isArray(item?.photoUrls) ? item.photoUrls.filter(u => /^https?:\/\//i.test(u)) : [];
+            if (remoteUrls.length) return remoteUrls;
             const remotePhotos = Array.isArray(item?.photos) ? item.photos.filter(Boolean) : [];
             if (remotePhotos.length) return remotePhotos;
-            if (Array.isArray(item?.photoUrls) && item.photoUrls.length) return item.photoUrls.filter(Boolean);
             return fallbackMap[item?.id] || [];
         }
 
@@ -740,7 +806,7 @@
                     applyStoreBranding();
                     renderPurchases();
                     setSyncBadge('ok', 'Supabase OK');
-                    if (showAlert) alert('Dados atualizados direto do Supabase!');
+                    if (showAlert) alert('Dados e fotos atualizados direto do Supabase!');
                 } else {
                     setSyncBadge('ok', 'Supabase OK');
                     if (showAlert) alert('Conectado ao Supabase! Ainda não há registros salvos na tabela dcn_state.');
@@ -759,31 +825,37 @@
             if (!url || !key) return;
             setSyncBadge('loading', 'Salvando...');
 
-            const lightPayload = {
-                updatedAt: new Date().toISOString(),
-                platforms: state.platforms,
-                suppliers: state.suppliers,
-                store: {
-                    name: state.store.name,
-                    subtitle: state.store.subtitle,
-                    cnpj: state.store.cnpj,
-                    phone: state.store.phone,
-                    email: state.store.email,
-                    address: state.store.address,
-                    logo: '',
-                    geminiApiKey: ''
-                },
-                purchases: state.purchases.map(p => {
-                    const { photos, photoUrls, ...rest } = p;
-                    return {
-                        ...rest,
-                        photos: [],
-                        photoUrls: Array.isArray(photoUrls) ? photoUrls.filter(u => /^https?:\/\//i.test(u)) : []
-                    };
-                })
-            };
-
             try {
+                await syncPhotosAndLogoToStorage();
+                persistLocalOnly(state);
+
+                const lightPayload = {
+                    updatedAt: new Date().toISOString(),
+                    platforms: state.platforms,
+                    suppliers: state.suppliers,
+                    store: {
+                        name: state.store.name,
+                        subtitle: state.store.subtitle,
+                        cnpj: state.store.cnpj,
+                        phone: state.store.phone,
+                        email: state.store.email,
+                        address: state.store.address,
+                        logo: /^https?:\/\//i.test(state.store.logo || '') ? state.store.logo : '',
+                        geminiApiKey: ''
+                    },
+                    purchases: state.purchases.map(p => {
+                        const urls = Array.isArray(p.photoUrls) && p.photoUrls.length
+                            ? p.photoUrls.filter(u => /^https?:\/\//i.test(u))
+                            : (Array.isArray(p.photos) ? p.photos.filter(u => /^https?:\/\//i.test(u)) : []);
+                        const { photos, photoUrls, ...rest } = p;
+                        return {
+                            ...rest,
+                            photos: urls,
+                            photoUrls: urls
+                        };
+                    })
+                };
+
                 const endpoint = `${url}/rest/v1/dcn_state?on_conflict=id`;
                 const res = await fetch(endpoint, {
                     method: 'POST',
@@ -804,11 +876,11 @@
                     throw new Error(`HTTP ${res.status} ${errText}`);
                 }
                 setSyncBadge('ok', 'Supabase OK');
-                if (showAlert) alert('Dados salvos no Supabase com sucesso!');
+                if (showAlert) alert('Dados e fotos salvos no Supabase com sucesso!');
             } catch (err) {
                 console.error('Falha ao enviar para o Supabase:', err);
                 setSyncBadge('warn', 'Erro DB');
-                if (showAlert) alert(`Erro ao salvar no Supabase: ${err.message}\nVerifique se a tabela public.dcn_state existe e se o RLS permite INSERT/UPDATE.`);
+                if (showAlert) alert(`Erro ao salvar no Supabase: ${err.message}\nVerifique se a tabela public.dcn_state e o bucket dcn-media existem.`);
             }
         }
 
@@ -819,8 +891,11 @@
             } catch {
                 const slim = {
                     ...data,
-                    store: { ...data.store, logo: '' },
-                    purchases: (data.purchases || []).map(p => ({ ...p, photos: [] }))
+                    store: { ...data.store, logo: /^https?:\/\//i.test(data.store?.logo || '') ? data.store.logo : '' },
+                    purchases: (data.purchases || []).map(p => ({
+                        ...p,
+                        photos: (p.photos || []).filter(u => /^https?:\/\//i.test(u))
+                    }))
                 };
                 try { localStorage.setItem(STORAGE_KEY, JSON.stringify(slim)); } catch {}
             }
@@ -1218,7 +1293,7 @@
 
         async function detectSerialWithGemini(dataUrl, apiKey) {
             const base64Data = dataUrl.split(',')[1];
-            const models = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
+            const models = ['gemini-2.5-flash-lite', 'gemini-2.5-flash'];
             let lastError = 'Erro desconhecido na API do Gemini';
 
             for (const model of models) {
@@ -1294,6 +1369,7 @@
             if (apiKey) {
                 showDetectStatus('Analisando etiqueta com IA (Gemini)...', 'info');
                 for (const photo of tempPhotos) {
+                    if (/^https?:\/\//i.test(photo)) continue;
                     try {
                         const found = cleanSerialCandidate(await detectSerialWithGemini(photo, apiKey));
                         if (found) {
@@ -1318,6 +1394,7 @@
 
             showDetectStatus('Sem chave do Gemini: tentando OCR local...', 'info');
             for (const photo of tempPhotos) {
+                if (/^https?:\/\//i.test(photo)) continue;
                 try {
                     const highContrast = await preprocessForOcr(photo);
                     const { data: { text } } = await Tesseract.recognize(highContrast, 'eng');
@@ -1354,6 +1431,7 @@
                 salePrice: Number(document.getElementById('salePrice').value || 0),
                 notes: document.getElementById('notes').value.trim(),
                 photos: [...tempPhotos],
+                photoUrls: tempPhotos.filter(u => /^https?:\/\//i.test(u)),
                 receivedDate: existing?.receivedDate || (document.getElementById('statusSelect').value === 'available' ? new Date().toISOString().split('T')[0] : ''),
                 sale: existing?.sale || null
             };
