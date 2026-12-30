@@ -160,7 +160,8 @@
 
             <div class="relative w-full md:w-80">
                 <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-                <input id="searchInput" type="text" oninput="renderPurchases()" placeholder="Buscar produto, S/N, fornecedor ou cliente..."
+                <input id="searchInput" name="dcn_search_filter" type="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true"
+                    oninput="renderPurchases()" placeholder="Buscar produto, S/N, fornecedor ou cliente..."
                     class="w-full pl-10 pr-4 py-2 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#dc2626]/30 focus:border-[#dc2626]">
             </div>
         </section>
@@ -758,7 +759,6 @@
             try {
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
             } catch {
-                // Se o localStorage atingir o limite no Safari, o IndexedDB mantém fotos e logo.
                 const slim = {
                     ...data,
                     store: { ...data.store, logo: '' },
@@ -793,6 +793,13 @@
             const d = new Date(isoDate + 'T12:00:00');
             d.setMonth(d.getMonth() + Number(months || 3));
             return d.toISOString().split('T')[0];
+        }
+
+        function resetSearchInput() {
+            const input = document.getElementById('searchInput');
+            if (!input) return;
+            input.value = '';
+            if (input.value.includes('@')) input.value = '';
         }
 
         async function loadData() {
@@ -1596,9 +1603,16 @@
         }
 
         document.addEventListener('DOMContentLoaded', async () => {
+            resetSearchInput();
             await loadData();
+            resetSearchInput();
+            renderPurchases();
             lucide.createIcons();
             syncPullFromSheets(false);
+            setTimeout(() => {
+                resetSearchInput();
+                renderPurchases();
+            }, 400);
         });
     </script>
 </body>
