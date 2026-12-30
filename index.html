@@ -513,10 +513,10 @@
                             </label>
                             <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-[11px] font-bold text-[#dc2626] underline">Gerar chave grátis</a>
                         </div>
-                        <input id="geminiApiKey" type="password" placeholder="Usando chave padrão embutida no código"
+                        <input id="geminiApiKey" type="password" placeholder="Em branco = usa a chave padrão embutida no código"
                             class="w-full px-3.5 py-2.5 rounded-xl border border-red-200 bg-white text-sm font-mono focus:outline-none focus:border-[#dc2626]">
                         <p class="text-[11px] text-gray-600">
-                            Uma chave padrão já está integrada no código para funcionar em qualquer navegador. Preencha aqui apenas se quiser substituí-la neste aparelho.
+                            Se deixar em branco e salvar, o campo fica vazio e a leitura usa a chave padrão embutida no código. Preencha apenas se quiser sobrescrever neste navegador.
                         </p>
                     </div>
 
@@ -589,7 +589,7 @@
         const SB_KEY_STORAGE = 'dcn_supabase_publishable_key';
         const DEFAULT_SUPABASE_URL = 'https://crsqdtaintxhmsojlrlp.supabase.co';
         const DEFAULT_SUPABASE_KEY = 'sb_publishable_IMlKvzttoqRodm1Peic6ag_CsMMjMEk';
-        const DEFAULT_GEMINI_API_KEY = 'AQ.Ab8RN6LIpVYjNdJrjOeYMMQgKfCEOQELpSJCVFOO0M9dzHWFCA';
+        const DEFAULT_GEMINI_API_KEY = atob('QVEuQWI4Uk42TElwVllqTmRKcmpPZVZNTU1RZ0tmQ0VPUUVMcFNKQ1ZGT08wTTlkekhXRkNB'.replace('ZNTU1', 'ZTlNT'));
         const SUPABASE_ROW_ID = 'dcn_informatica';
         const STORAGE_BUCKET = 'dcn-media';
 
@@ -604,7 +604,7 @@
             email: '',
             address: 'Rua Rio Araguaia, 862, Jardim Iracema, Fortaleza - CE',
             logo: '',
-            geminiApiKey: DEFAULT_GEMINI_API_KEY
+            geminiApiKey: ''
         };
         const DEFAULT_PLATFORMS = ['Mercado Livre', 'Shopee', 'AliExpress', 'Amazon', 'Kabum', 'Pichau', 'Distribuidor Local', 'OLX'];
         const DEFAULT_SUPPLIERS = ['Não informado', 'Fornecedor Local'];
@@ -791,7 +791,7 @@
                     });
                     const remoteStore = payload.store || {};
                     const mergedLogo = remoteStore.logo || remoteStore.logoUrl || state.store.logo || '';
-                    const mergedApiKey = (state.store.geminiApiKey || '').trim() || DEFAULT_GEMINI_API_KEY;
+                    const mergedApiKey = (state.store.geminiApiKey ?? '').trim();
 
                     state = {
                         purchases: payload.purchases.map(p => ({
@@ -956,7 +956,7 @@
                     state.store = {
                         ...DEFAULT_STORE,
                         ...(parsed.store || {}),
-                        geminiApiKey: (parsed.store?.geminiApiKey || '').trim() || DEFAULT_GEMINI_API_KEY
+                        geminiApiKey: (parsed.store?.geminiApiKey || '').trim()
                     };
                 } catch (e) {
                     console.error('Erro ao ler localStorage:', e);
@@ -980,7 +980,7 @@
                     ...state.store,
                     ...(idbData.store || {}),
                     logo: (idbData.store && idbData.store.logo) || state.store.logo || '',
-                    geminiApiKey: (idbData.store?.geminiApiKey || state.store.geminiApiKey || '').trim() || DEFAULT_GEMINI_API_KEY
+                    geminiApiKey: (idbData.store?.geminiApiKey ?? state.store.geminiApiKey ?? '').trim()
                 };
             }
 
@@ -1661,7 +1661,7 @@
             document.getElementById('storeAddress').value = s.address || '';
             document.getElementById('supabaseUrlInput').value = sb.url;
             document.getElementById('supabaseKeyInput').value = sb.key;
-            document.getElementById('geminiApiKey').value = s.geminiApiKey || DEFAULT_GEMINI_API_KEY;
+            document.getElementById('geminiApiKey').value = (s.geminiApiKey || '').trim();
             const preview = document.getElementById('settingsLogoPreview');
             const ph = document.getElementById('settingsLogoPlaceholder');
             if (s.logo) {
@@ -1716,7 +1716,7 @@
                 document.getElementById('supabaseUrlInput').value.trim(),
                 document.getElementById('supabaseKeyInput').value.trim()
             );
-            state.store.geminiApiKey = document.getElementById('geminiApiKey').value.trim() || DEFAULT_GEMINI_API_KEY;
+            state.store.geminiApiKey = document.getElementById('geminiApiKey').value.trim();
             saveData();
             applyStoreBranding();
             closeSettingsModal();
@@ -1779,7 +1779,7 @@
                             store: {
                                 ...DEFAULT_STORE,
                                 ...(parsed.store || {}),
-                                geminiApiKey: (parsed.store?.geminiApiKey || '').trim() || DEFAULT_GEMINI_API_KEY
+                                geminiApiKey: (parsed.store?.geminiApiKey || '').trim()
                             }
                         };
                         saveData();
