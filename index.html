@@ -42,7 +42,6 @@
     <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-gray-200 border-t-4 border-t-[#dc2626] shadow-sm">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex items-center justify-between min-h-[82px] py-3 gap-4">
-                <!-- Logomarca e Nome da Loja -->
                 <div class="flex items-center gap-4 min-w-0">
                     <div id="headerLogoWrap" class="h-12 sm:h-14 min-w-[48px] max-w-[180px] rounded-xl bg-[#dc2626] flex items-center justify-center overflow-hidden shadow-sm shrink-0 px-2">
                         <img id="headerLogoImg" src="" alt="Logo da Loja" class="hidden h-full w-auto max-w-[170px] object-contain">
@@ -65,7 +64,6 @@
                     </div>
                 </div>
 
-                <!-- Ações Rápidas (Desktop) -->
                 <div class="hidden md:flex items-center gap-2.5">
                     <button onclick="openSettingsModal()" class="flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-sm font-semibold text-gray-700 transition">
                         <i data-lucide="settings" class="w-4 h-4 text-[#dc2626]"></i>
@@ -85,7 +83,6 @@
                     </button>
                 </div>
 
-                <!-- Ações Mobile (Ícones) -->
                 <div class="flex md:hidden items-center gap-1.5">
                     <button onclick="syncPullFromSheets(true)" title="Sincronizar com Google Drive" class="p-2.5 rounded-xl border border-gray-200 bg-white text-gray-700">
                         <i data-lucide="refresh-cw" class="w-5 h-5 text-emerald-600"></i>
@@ -104,7 +101,6 @@
     <!-- Conteúdo Principal -->
     <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-28 md:pb-10 space-y-6">
 
-        <!-- Cards de Resumo (Dashboard) -->
         <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             <div class="bg-white rounded-2xl border border-gray-200/80 p-4 sm:p-5 shadow-sm">
                 <div class="flex items-center justify-between mb-2">
@@ -143,7 +139,6 @@
             </div>
         </section>
 
-        <!-- Abas e Busca -->
         <section class="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-white p-3 rounded-2xl border border-gray-200/80 shadow-sm">
             <div class="flex flex-wrap items-center gap-2">
                 <button onclick="setTab('pending')" id="tabPending" class="px-4 py-2 rounded-xl text-sm font-bold transition flex items-center gap-2 bg-[#dc2626] text-white">
@@ -170,10 +165,8 @@
             </div>
         </section>
 
-        <!-- Lista de Produtos -->
         <section id="purchasesGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></section>
 
-        <!-- Estado Vazio -->
         <section id="emptyState" class="hidden bg-white rounded-2xl border border-dashed border-gray-300 p-10 text-center">
             <div class="w-14 h-14 mx-auto rounded-2xl bg-red-50 text-[#dc2626] flex items-center justify-center mb-3">
                 <i data-lucide="package-open" class="w-7 h-7"></i>
@@ -215,12 +208,11 @@
             <form id="purchaseForm" onsubmit="savePurchase(event)" class="flex-1 overflow-y-auto p-6 space-y-5">
                 <input type="hidden" id="editPurchaseId">
 
-                <!-- Fotos e Leitura S/N com IA -->
                 <div class="bg-gray-50 rounded-2xl border border-gray-200 p-4 space-y-3">
                     <div class="flex items-start justify-between gap-2">
                         <div>
                             <h3 class="text-xs font-extrabold uppercase tracking-wider text-gray-800">Fotos do Produto / Etiqueta S/N</h3>
-                            <p class="text-xs text-gray-500 mt-0.5">Envie até 4 fotos. A leitura automática usa a IA do Gemini (se configurada) ou OCR local.</p>
+                            <p class="text-xs text-gray-500 mt-0.5">Envie até 4 fotos. Salvas localmente no dispositivo (IndexedDB) e enviadas ao Google Drive quando suportado.</p>
                         </div>
                         <span id="photoCounter" class="text-xs font-bold px-2.5 py-1 rounded-full bg-white border border-gray-200 text-gray-700">0/4</span>
                     </div>
@@ -242,7 +234,6 @@
                     <div id="serialDetectStatus" class="hidden text-xs font-medium px-3 py-2 rounded-xl border"></div>
                 </div>
 
-                <!-- Dados Principais -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div class="sm:col-span-2">
                         <label class="block text-xs font-bold text-gray-700 mb-1">Nome / Modelo do Produto *</label>
@@ -311,7 +302,6 @@
                     </div>
                 </div>
 
-                <!-- Controle Financeiro -->
                 <div class="bg-gray-50 rounded-2xl border border-gray-200 p-4 space-y-3">
                     <h3 class="text-xs font-extrabold uppercase tracking-wider text-gray-800">Controle de Custo, Venda &amp; Lucro</h3>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -370,7 +360,7 @@
         </div>
     </div>
 
-    <!-- Modal: Vender Produto (Dados do Cliente + Garantia) -->
+    <!-- Modal: Vender Produto -->
     <div id="sellModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
         <div class="bg-white w-full max-w-lg rounded-2xl shadow-2xl max-h-[92vh] flex flex-col overflow-hidden fade-in">
             <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
@@ -500,7 +490,6 @@
                         </div>
                     </div>
 
-                    <!-- URL de Sincronização Google Drive / Sheets -->
                     <div class="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 space-y-2">
                         <label class="text-xs font-extrabold uppercase tracking-wider text-emerald-800 flex items-center gap-1.5">
                             <i data-lucide="cloud" class="w-4 h-4"></i>
@@ -509,11 +498,10 @@
                         <input id="sheetsSyncUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec"
                             class="w-full px-3.5 py-2.5 rounded-xl border border-emerald-200 bg-white text-xs font-mono focus:outline-none focus:border-emerald-600">
                         <p class="text-[11px] text-emerald-900/80">
-                            Já configurada com a sua planilha. Todas as compras, vendas, clientes e S/N são salvos automaticamente na nuvem.
+                            Dados, configurações, logo e fotos ficam protegidos no IndexedDB deste aparelho e sincronizam com o seu /exec.
                         </p>
                     </div>
 
-                    <!-- Configuração da Chave da API do Gemini -->
                     <div class="bg-red-50/60 border border-red-200 rounded-2xl p-4 space-y-2">
                         <div class="flex items-center justify-between gap-2">
                             <label class="text-xs font-extrabold uppercase tracking-wider text-[#dc2626] flex items-center gap-1.5">
@@ -525,14 +513,13 @@
                         <input id="geminiApiKey" type="password" placeholder="Cole sua chave AIzaSy... aqui"
                             class="w-full px-3.5 py-2.5 rounded-xl border border-red-200 bg-white text-sm font-mono focus:outline-none focus:border-[#dc2626]">
                         <p class="text-[11px] text-gray-600">
-                            Salva <strong>somente neste navegador</strong> (`localStorage`) e nunca é enviada para a planilha nem exposta no GitHub.
+                            Salva <strong>somente neste navegador</strong> e nunca é enviada para a planilha nem exposta no GitHub.
                         </p>
                     </div>
 
                     <button onclick="saveStoreSettings()" class="w-full py-3 rounded-xl bg-[#dc2626] hover:bg-red-700 text-white text-sm font-bold transition">Salvar Configurações</button>
                 </div>
 
-                <!-- Aba: Plataformas e Fornecedores -->
                 <div id="settingsListsPane" class="hidden space-y-5">
                     <div>
                         <h3 class="text-xs font-extrabold uppercase tracking-wider text-gray-700 mb-2">Plataformas de Compra</h3>
@@ -563,13 +550,13 @@
                 <h2 class="text-lg font-extrabold text-gray-900">Backup &amp; Exportação</h2>
                 <button onclick="closeBackupModal()" class="p-2 rounded-lg text-gray-400 hover:bg-gray-100"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
-            <p class="text-xs text-gray-500">Seus dados já sincronizam com o Google Drive, mas você também pode baixar uma cópia local em JSON ou CSV.</p>
+            <p class="text-xs text-gray-500">Baixe um JSON completo (inclui fotos e logo) para migrar entre iPhone e PC ou manter cópia segura.</p>
             <div class="space-y-2.5">
                 <button onclick="syncPushToSheets(true)" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold flex items-center justify-center gap-2">
                     <i data-lucide="cloud-upload" class="w-4 h-4"></i> Forçar Envio para o Google Sheets
                 </button>
                 <button onclick="exportBackupJSON()" class="w-full py-3 rounded-xl bg-gray-900 hover:bg-black text-white text-sm font-bold flex items-center justify-center gap-2">
-                    <i data-lucide="download" class="w-4 h-4"></i> Baixar Backup JSON
+                    <i data-lucide="download" class="w-4 h-4"></i> Baixar Backup JSON (com fotos)
                 </button>
                 <label class="w-full py-3 rounded-xl border border-gray-300 hover:bg-gray-50 text-gray-800 text-sm font-bold flex items-center justify-center gap-2 cursor-pointer">
                     <i data-lucide="upload" class="w-4 h-4"></i> Restaurar Backup JSON
@@ -587,13 +574,15 @@
         <img id="lightboxImg" src="" class="max-w-full max-h-[90vh] rounded-xl shadow-2xl object-contain">
     </div>
 
-    <!-- Área de Impressão / PDF (Termo de Venda e Garantia) -->
+    <!-- Área de Impressão / PDF -->
     <div id="printReceiptArea" class="hidden"></div>
 
     <script>
-        const STORAGE_KEY = 'dcn_controle_compras_v5';
+        const STORAGE_KEY = 'dcn_controle_compras_v6';
         const SYNC_URL_KEY = 'dcn_sheets_sync_url';
         const DEFAULT_SYNC_URL = 'https://script.google.com/macros/s/AKfycbyrXbaN-QZTPlyfaJqAmc143pa46U6_w2HuFfmmu958VnzmOaPLq8tGVeVTrDNGoTzp/exec';
+        const IDB_NAME = 'dcn_compras_idb';
+        const IDB_STORE = 'state_store';
 
         const DEFAULT_STORE = {
             name: 'DCN Informática',
@@ -616,6 +605,43 @@
         };
         let currentTab = 'pending';
         let tempPhotos = [];
+
+        function openIDB() {
+            return new Promise((resolve, reject) => {
+                if (!('indexedDB' in window)) return reject(new Error('IndexedDB indisponível'));
+                const req = indexedDB.open(IDB_NAME, 1);
+                req.onupgradeneeded = () => {
+                    const db = req.result;
+                    if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+                };
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => reject(req.error);
+            });
+        }
+
+        async function saveToIDB(data) {
+            try {
+                const db = await openIDB();
+                const tx = db.transaction(IDB_STORE, 'readwrite');
+                tx.objectStore(IDB_STORE).put(data, 'current_state');
+            } catch (err) {
+                console.warn('IndexedDB save fallback:', err);
+            }
+        }
+
+        async function loadFromIDB() {
+            try {
+                const db = await openIDB();
+                return await new Promise((resolve) => {
+                    const tx = db.transaction(IDB_STORE, 'readonly');
+                    const req = tx.objectStore(IDB_STORE).get('current_state');
+                    req.onsuccess = () => resolve(req.result || null);
+                    req.onerror = () => resolve(null);
+                });
+            } catch {
+                return null;
+            }
+        }
 
         function getSyncUrl() {
             const saved = (localStorage.getItem(SYNC_URL_KEY) || '').trim();
@@ -646,6 +672,13 @@
             }
         }
 
+        function normalizePhotos(item, fallbackMap) {
+            const remotePhotos = Array.isArray(item?.photos) ? item.photos.filter(Boolean) : [];
+            if (remotePhotos.length) return remotePhotos;
+            if (Array.isArray(item?.photoUrls) && item.photoUrls.length) return item.photoUrls.filter(Boolean);
+            return fallbackMap[item?.id] || [];
+        }
+
         async function syncPullFromSheets(showAlert = false) {
             const url = getSyncUrl();
             if (!url) return;
@@ -658,25 +691,29 @@
                     state.purchases.forEach(p => {
                         if (p.id && Array.isArray(p.photos) && p.photos.length) localPhotosMap[p.id] = p.photos;
                     });
+                    const remoteStore = json.data.store || {};
+                    const mergedLogo = remoteStore.logo || remoteStore.logoUrl || state.store.logo || '';
+                    const mergedApiKey = state.store.geminiApiKey || remoteStore.geminiApiKey || '';
+
                     state = {
                         purchases: json.data.purchases.map(p => ({
                             ...p,
-                            photos: (Array.isArray(p.photos) && p.photos.length) ? p.photos : (localPhotosMap[p.id] || [])
+                            photos: normalizePhotos(p, localPhotosMap)
                         })),
                         platforms: Array.isArray(json.data.platforms) && json.data.platforms.length ? json.data.platforms : state.platforms,
                         suppliers: Array.isArray(json.data.suppliers) && json.data.suppliers.length ? json.data.suppliers : state.suppliers,
                         store: {
                             ...DEFAULT_STORE,
-                            ...(json.data.store || {}),
-                            logo: state.store.logo || '',
-                            geminiApiKey: state.store.geminiApiKey || ''
+                            ...remoteStore,
+                            logo: mergedLogo,
+                            geminiApiKey: mergedApiKey
                         }
                     };
-                    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+                    persistLocalOnly(state);
                     applyStoreBranding();
                     renderPurchases();
                     setSyncBadge('ok', 'Nuvem OK');
-                    if (showAlert) alert('Dados sincronizados com o Google Drive!');
+                    if (showAlert) alert('Dados sincronizados com o Google Drive (fotos locais preservadas)!');
                 } else {
                     setSyncBadge('ok', 'Nuvem OK');
                     if (showAlert) alert('Conectado ao Google Sheets! A planilha ainda está vazia.');
@@ -684,7 +721,7 @@
             } catch (err) {
                 console.error('Falha ao puxar da planilha:', err);
                 setSyncBadge('warn', 'Offline');
-                if (showAlert) alert('Não foi possível conectar ao Google Sheets agora. Verifique sua internet.');
+                if (showAlert) alert('Não foi possível conectar ao Google Sheets agora. Seus dados locais continuam salvos.');
             }
         }
 
@@ -694,8 +731,11 @@
             setSyncBadge('loading', 'Salvando...');
             const payload = {
                 ...state,
-                store: { ...state.store, logo: '', geminiApiKey: '' },
-                purchases: state.purchases.map(p => ({ ...p, photos: [] }))
+                store: { ...state.store, geminiApiKey: '', logoUrl: state.store.logo || '' },
+                purchases: state.purchases.map(p => ({
+                    ...p,
+                    photoUrls: Array.isArray(p.photos) ? p.photos.slice(0, 4) : []
+                }))
             };
             try {
                 await fetch(url, {
@@ -710,6 +750,21 @@
                 console.error('Falha ao enviar para a planilha:', err);
                 setSyncBadge('warn', 'Offline');
                 if (showAlert) alert('Erro ao enviar para o Google Sheets.');
+            }
+        }
+
+        function persistLocalOnly(data) {
+            saveToIDB(data);
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+            } catch {
+                // Se o localStorage atingir o limite no Safari, o IndexedDB mantém fotos e logo.
+                const slim = {
+                    ...data,
+                    store: { ...data.store, logo: '' },
+                    purchases: (data.purchases || []).map(p => ({ ...p, photos: [] }))
+                };
+                try { localStorage.setItem(STORAGE_KEY, JSON.stringify(slim)); } catch {}
             }
         }
 
@@ -740,8 +795,9 @@
             return d.toISOString().split('T')[0];
         }
 
-        function loadData() {
+        async function loadData() {
             const raw = localStorage.getItem(STORAGE_KEY)
+                || localStorage.getItem('dcn_controle_compras_v5')
                 || localStorage.getItem('dcn_controle_compras_v4')
                 || localStorage.getItem('dcn_controle_compras_v3')
                 || localStorage.getItem('dcn_controle_compras_v2')
@@ -757,12 +813,34 @@
                     console.error('Erro ao ler localStorage:', e);
                 }
             }
+
+            const idbData = await loadFromIDB();
+            if (idbData && Array.isArray(idbData.purchases)) {
+                const idbPhotosMap = {};
+                idbData.purchases.forEach(p => {
+                    if (p.id && Array.isArray(p.photos) && p.photos.length) idbPhotosMap[p.id] = p.photos;
+                });
+                state.purchases = (state.purchases.length ? state.purchases : idbData.purchases).map(p => ({
+                    ...p,
+                    photos: (Array.isArray(p.photos) && p.photos.length) ? p.photos : (idbPhotosMap[p.id] || [])
+                }));
+                state.platforms = Array.isArray(idbData.platforms) && idbData.platforms.length ? idbData.platforms : state.platforms;
+                state.suppliers = Array.isArray(idbData.suppliers) && idbData.suppliers.length ? idbData.suppliers : state.suppliers;
+                state.store = {
+                    ...DEFAULT_STORE,
+                    ...state.store,
+                    ...(idbData.store || {}),
+                    logo: (idbData.store && idbData.store.logo) || state.store.logo || '',
+                    geminiApiKey: (idbData.store && idbData.store.geminiApiKey) || state.store.geminiApiKey || ''
+                };
+            }
+
             applyStoreBranding();
             renderPurchases();
         }
 
         function saveData() {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            persistLocalOnly(state);
             syncPushToSheets(false);
         }
 
@@ -1013,7 +1091,7 @@
             document.getElementById('liveTotalProfit').textContent = formatBRL(unitProfit * qty);
         }
 
-        function compressImage(file, maxW = 1280, quality = 0.82) {
+        function compressImage(file, maxW = 900, quality = 0.72) {
             return new Promise((resolve, reject) => {
                 const reader = new FileReader();
                 reader.onload = e => {
@@ -1399,7 +1477,7 @@
         async function handleLogoUpload(event) {
             const file = event.target.files?.[0];
             if (!file) return;
-            const dataUrl = await compressImage(file, 480, 0.9);
+            const dataUrl = await compressImage(file, 420, 0.85);
             state.store.logo = dataUrl;
             document.getElementById('settingsLogoPreview').src = dataUrl;
             document.getElementById('settingsLogoPreview').classList.remove('hidden');
@@ -1517,8 +1595,8 @@
             document.getElementById('lightboxModal').classList.add('hidden');
         }
 
-        document.addEventListener('DOMContentLoaded', () => {
-            loadData();
+        document.addEventListener('DOMContentLoaded', async () => {
+            await loadData();
             lucide.createIcons();
             syncPullFromSheets(false);
         });
