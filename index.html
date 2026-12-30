@@ -84,7 +84,7 @@
                 </div>
 
                 <div class="flex md:hidden items-center gap-1.5">
-                    <button onclick="syncPullFromSheets(true)" title="Sincronizar com Google Drive" class="p-2.5 rounded-xl border border-gray-200 bg-white text-gray-700">
+                    <button onclick="syncPullFromSheets(true)" title="Sincronizar com Google Sheets" class="p-2.5 rounded-xl border border-gray-200 bg-white text-gray-700">
                         <i data-lucide="refresh-cw" class="w-5 h-5 text-emerald-600"></i>
                     </button>
                     <button onclick="openSettingsModal()" title="Configurações & Loja" class="p-2.5 rounded-xl border border-gray-200 bg-white text-gray-700">
@@ -213,7 +213,7 @@
                     <div class="flex items-start justify-between gap-2">
                         <div>
                             <h3 class="text-xs font-extrabold uppercase tracking-wider text-gray-800">Fotos do Produto / Etiqueta S/N</h3>
-                            <p class="text-xs text-gray-500 mt-0.5">Envie até 4 fotos. Salvas localmente no dispositivo (IndexedDB) e enviadas ao Google Drive quando suportado.</p>
+                            <p class="text-xs text-gray-500 mt-0.5">Envie até 4 fotos. Salvas localmente no dispositivo (IndexedDB) para não travar a sincronização.</p>
                         </div>
                         <span id="photoCounter" class="text-xs font-bold px-2.5 py-1 rounded-full bg-white border border-gray-200 text-gray-700">0/4</span>
                     </div>
@@ -494,12 +494,12 @@
                     <div class="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 space-y-2">
                         <label class="text-xs font-extrabold uppercase tracking-wider text-emerald-800 flex items-center gap-1.5">
                             <i data-lucide="cloud" class="w-4 h-4"></i>
-                            URL de Sincronização (Google Sheets / Drive)
+                            URL de Sincronização (Google Sheets / Apps Script)
                         </label>
                         <input id="sheetsSyncUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec"
                             class="w-full px-3.5 py-2.5 rounded-xl border border-emerald-200 bg-white text-xs font-mono focus:outline-none focus:border-emerald-600">
                         <p class="text-[11px] text-emerald-900/80">
-                            Dados, configurações, logo e fotos ficam protegidos no IndexedDB deste aparelho e sincronizam com o seu /exec.
+                            Todos os cadastros, vendas e configurações são enviados leves (sem fotos pesadas) para sincronizar na hora entre Chrome, Safari e outros dispositivos.
                         </p>
                     </div>
 
@@ -556,6 +556,9 @@
                 <button onclick="syncPushToSheets(true)" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold flex items-center justify-center gap-2">
                     <i data-lucide="cloud-upload" class="w-4 h-4"></i> Forçar Envio para o Google Sheets
                 </button>
+                <button onclick="syncPullFromSheets(true)" class="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold flex items-center justify-center gap-2">
+                    <i data-lucide="cloud-download" class="w-4 h-4"></i> Puxar Dados da Nuvem Agora
+                </button>
                 <button onclick="exportBackupJSON()" class="w-full py-3 rounded-xl bg-gray-900 hover:bg-black text-white text-sm font-bold flex items-center justify-center gap-2">
                     <i data-lucide="download" class="w-4 h-4"></i> Baixar Backup JSON (com fotos)
                 </button>
@@ -579,7 +582,7 @@
     <div id="printReceiptArea" class="hidden"></div>
 
     <script>
-        const STORAGE_KEY = 'dcn_controle_compras_v6';
+        const STORAGE_KEY = 'dcn_controle_compras_v7';
         const SYNC_URL_KEY = 'dcn_sheets_sync_url';
         const DEFAULT_SYNC_URL = 'https://script.google.com/macros/s/AKfycbyrXbaN-QZTPlyfaJqAmc143pa46U6_w2HuFfmmu958VnzmOaPLq8tGVeVTrDNGoTzp/exec';
         const IDB_NAME = 'dcn_compras_idb';
@@ -606,6 +609,7 @@
         };
         let currentTab = 'pending';
         let tempPhotos = [];
+        let isSyncing = false;
 
         function openIDB() {
             return new Promise((resolve, reject) => {
@@ -682,10 +686,13 @@
 
         async function syncPullFromSheets(showAlert = false) {
             const url = getSyncUrl();
-            if (!url) return;
+            if (!url || isSyncing) return;
+            isSyncing = true;
             setSyncBadge('loading', 'Sincronizando...');
             try {
-                const res = await fetch(url, { method: 'GET' });
+                // Evita cache do navegador no GET usando timestamp
+                const sep = url.includes('?') ? '&' : '?';
+                const res = await fetch(`${url}${sep}_t=${Date.now()}`, { method: 'GET', cache: 'no-store' });
                 const json = await res.json();
                 if (json && json.ok && json.data && Array.isArray(json.data.purchases)) {
                     const localPhotosMap = {};
@@ -714,7 +721,7 @@
                     applyStoreBranding();
                     renderPurchases();
                     setSyncBadge('ok', 'Nuvem OK');
-                    if (showAlert) alert('Dados sincronizados com o Google Drive (fotos locais preservadas)!');
+                    if (showAlert) alert('Dados atualizados direto da nuvem!');
                 } else {
                     setSyncBadge('ok', 'Nuvem OK');
                     if (showAlert) alert('Conectado ao Google Sheets! A planilha ainda está vazia.');
@@ -723,6 +730,8 @@
                 console.error('Falha ao puxar da planilha:', err);
                 setSyncBadge('warn', 'Offline');
                 if (showAlert) alert('Não foi possível conectar ao Google Sheets agora. Seus dados locais continuam salvos.');
+            } finally {
+                isSyncing = false;
             }
         }
 
@@ -730,23 +739,41 @@
             const url = getSyncUrl();
             if (!url) return;
             setSyncBadge('loading', 'Salvando...');
-            const payload = {
-                ...state,
-                store: { ...state.store, geminiApiKey: '', logoUrl: state.store.logo || '' },
-                purchases: state.purchases.map(p => ({
-                    ...p,
-                    photoUrls: Array.isArray(p.photos) ? p.photos.slice(0, 4) : []
-                }))
+
+            // Payload leve (SEM base64 de fotos/logo) para nunca estourar o limite do Google Sheets / Apps Script
+            const lightPayload = {
+                updatedAt: new Date().toISOString(),
+                platforms: state.platforms,
+                suppliers: state.suppliers,
+                store: {
+                    name: state.store.name,
+                    subtitle: state.store.subtitle,
+                    cnpj: state.store.cnpj,
+                    phone: state.store.phone,
+                    email: state.store.email,
+                    address: state.store.address,
+                    logo: '',
+                    geminiApiKey: ''
+                },
+                purchases: state.purchases.map(p => {
+                    const { photos, photoUrls, ...rest } = p;
+                    return {
+                        ...rest,
+                        photos: [],
+                        photoUrls: Array.isArray(photoUrls) ? photoUrls.filter(u => /^https?:\/\//i.test(u)) : []
+                    };
+                })
             };
+
             try {
                 await fetch(url, {
                     method: 'POST',
                     mode: 'no-cors',
                     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                    body: JSON.stringify(payload)
+                    body: JSON.stringify(lightPayload)
                 });
                 setSyncBadge('ok', 'Nuvem OK');
-                if (showAlert) alert('Dados enviados para a sua planilha no Google Drive!');
+                if (showAlert) alert('Dados salvos na nuvem com sucesso! Abra no outro navegador e clique em Nuvem para atualizar.');
             } catch (err) {
                 console.error('Falha ao enviar para a planilha:', err);
                 setSyncBadge('warn', 'Offline');
@@ -799,11 +826,11 @@
             const input = document.getElementById('searchInput');
             if (!input) return;
             input.value = '';
-            if (input.value.includes('@')) input.value = '';
         }
 
         async function loadData() {
             const raw = localStorage.getItem(STORAGE_KEY)
+                || localStorage.getItem('dcn_controle_compras_v6')
                 || localStorage.getItem('dcn_controle_compras_v5')
                 || localStorage.getItem('dcn_controle_compras_v4')
                 || localStorage.getItem('dcn_controle_compras_v3')
@@ -1608,11 +1635,20 @@
             resetSearchInput();
             renderPurchases();
             lucide.createIcons();
-            syncPullFromSheets(false);
+            await syncPullFromSheets(false);
             setTimeout(() => {
                 resetSearchInput();
                 renderPurchases();
             }, 400);
+
+            // Sincroniza automaticamente a cada 30 segundos e ao voltar para a aba/app
+            setInterval(() => {
+                if (document.visibilityState === 'visible') syncPullFromSheets(false);
+            }, 30000);
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible') syncPullFromSheets(false);
+            });
+            window.addEventListener('focus', () => syncPullFromSheets(false));
         });
     </script>
 </body>
