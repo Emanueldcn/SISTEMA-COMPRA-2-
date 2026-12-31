@@ -65,6 +65,11 @@
                 </div>
 
                 <div class="hidden md:flex items-center gap-2.5">
+                    <button onclick="openServiceOrdersModal()" class="flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-sm font-semibold text-gray-700 transition">
+                        <i data-lucide="wrench" class="w-4 h-4 text-[#dc2626]"></i>
+                        Ordem de Serviço
+                        <span id="headerOsBadge" class="px-1.5 py-0.5 text-[11px] rounded-full bg-red-50 text-[#dc2626] font-extrabold">0</span>
+                    </button>
                     <button onclick="openSettingsModal()" class="flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-sm font-semibold text-gray-700 transition">
                         <i data-lucide="settings" class="w-4 h-4 text-[#dc2626]"></i>
                         Configurações &amp; Loja
@@ -84,6 +89,10 @@
                 </div>
 
                 <div class="flex md:hidden items-center gap-1.5">
+                    <button onclick="openServiceOrdersModal()" title="Ordem de Serviço" class="relative p-2.5 rounded-xl border border-gray-200 bg-white text-gray-700">
+                        <i data-lucide="wrench" class="w-5 h-5 text-[#dc2626]"></i>
+                        <span id="headerOsBadgeMobile" class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#dc2626] text-white text-[10px] font-extrabold flex items-center justify-center">0</span>
+                    </button>
                     <button onclick="syncPullFromSupabase(true)" title="Sincronizar com Supabase" class="p-2.5 rounded-xl border border-gray-200 bg-white text-gray-700">
                         <i data-lucide="refresh-cw" class="w-5 h-5 text-emerald-600"></i>
                     </button>
@@ -182,7 +191,11 @@
     </main>
 
     <!-- Barra Fixa Mobile -->
-    <div class="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-gray-200 px-4 py-3 flex items-center gap-3 shadow-lg">
+    <div class="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-gray-200 px-3 py-3 flex items-center gap-2 shadow-lg">
+        <button onclick="openServiceOrdersModal()" class="px-3 py-3 rounded-xl border border-gray-300 bg-gray-50 text-gray-900 text-xs font-bold flex items-center justify-center gap-1.5">
+            <i data-lucide="wrench" class="w-4 h-4 text-[#dc2626]"></i>
+            OS
+        </button>
         <button onclick="openQuickSellModal()" class="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-emerald-600 text-white text-sm font-bold">
             <i data-lucide="shopping-cart" class="w-4 h-4"></i>
             Nova Venda
@@ -191,6 +204,168 @@
             <i data-lucide="plus" class="w-4 h-4"></i>
             Nova Compra
         </button>
+    </div>
+
+    <!-- Modal: Central de Ordens de Serviço -->
+    <div id="serviceOrdersModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6">
+        <div class="bg-white w-full max-w-4xl rounded-2xl shadow-2xl max-h-[92vh] flex flex-col overflow-hidden fade-in">
+            <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between gap-3 bg-white">
+                <div class="flex items-center gap-3">
+                    <span class="p-2 rounded-xl bg-red-50 text-[#dc2626]"><i data-lucide="wrench" class="w-5 h-5"></i></span>
+                    <div>
+                        <h2 class="text-lg font-extrabold text-gray-900">Guias de Ordem de Serviço (OS)</h2>
+                        <p class="text-xs text-gray-500">Registre consertos, tire foto do equipamento na entrada e gere o PDF da guia.</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="openServiceOrderFormModal()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#dc2626] hover:bg-red-700 text-white text-xs sm:text-sm font-bold">
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                        Nova OS
+                    </button>
+                    <button onclick="closeServiceOrdersModal()" class="p-2 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="p-4 sm:p-6 overflow-y-auto flex-1 space-y-4">
+                <div class="relative">
+                    <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input id="osSearchInput" type="search" oninput="renderServiceOrdersList()" placeholder="Buscar OS por número, cliente, aparelho ou S/N..."
+                        class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#dc2626]/30 focus:border-[#dc2626]">
+                </div>
+
+                <div id="serviceOrdersList" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+
+                <div id="serviceOrdersEmpty" class="hidden rounded-2xl border border-dashed border-gray-300 p-8 text-center">
+                    <p class="text-sm font-bold text-gray-800">Nenhuma Ordem de Serviço cadastrada</p>
+                    <p class="text-xs text-gray-500 mt-1">Clique em <strong>Nova OS</strong> para abrir uma guia com fotos do produto em conserto.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Criar / Editar Ordem de Serviço -->
+    <div id="serviceOrderFormModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6">
+        <div class="bg-white w-full max-w-2xl rounded-2xl shadow-2xl max-h-[92vh] flex flex-col overflow-hidden fade-in">
+            <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between bg-white">
+                <div class="flex items-center gap-3">
+                    <span class="p-2 rounded-xl bg-red-50 text-[#dc2626]"><i data-lucide="clipboard-list" class="w-5 h-5"></i></span>
+                    <h2 id="osFormTitle" class="text-lg font-extrabold text-gray-900">Nova Ordem de Serviço</h2>
+                </div>
+                <button onclick="closeServiceOrderFormModal()" class="p-2 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form id="serviceOrderForm" onsubmit="saveServiceOrder(event)" class="flex-1 overflow-y-auto p-6 space-y-5">
+                <input type="hidden" id="editOsId">
+
+                <!-- Fotos do produto em conserto -->
+                <div class="bg-gray-50 rounded-2xl border border-gray-200 p-4 space-y-3">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <h3 class="text-xs font-extrabold uppercase tracking-wider text-gray-800">Fotos do Produto em Conserto (Guia OS)</h3>
+                            <p class="text-xs text-gray-500 mt-0.5">Tire foto pela câmera ou envie até 4 imagens para registrar o estado físico na guia de OS.</p>
+                        </div>
+                        <span id="osPhotoCounter" class="text-xs font-bold px-2.5 py-1 rounded-full bg-white border border-gray-200 text-gray-700">0/4</span>
+                    </div>
+
+                    <div id="osPhotoPreviewGrid" class="flex flex-wrap gap-2.5"></div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <label class="cursor-pointer inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#dc2626] hover:bg-red-700 text-white text-xs font-bold transition">
+                            <i data-lucide="camera" class="w-4 h-4"></i>
+                            Tirar Foto (Câmera)
+                            <input id="osCameraInput" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleOsPhotoUpload(event)">
+                        </label>
+                        <label class="cursor-pointer inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-gray-300 hover:bg-gray-50 text-xs font-bold text-gray-800 transition">
+                            <i data-lucide="image-plus" class="w-4 h-4 text-[#dc2626]"></i>
+                            Galeria / Arquivos
+                            <input id="osGalleryInput" type="file" accept="image/*" multiple class="hidden" onchange="handleOsPhotoUpload(event)">
+                        </label>
+                        <button type="button" onclick="detectOsSerialFromPhotos()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-gray-900 hover:bg-black text-white text-xs font-bold transition">
+                            <i data-lucide="scan-line" class="w-4 h-4"></i>
+                            Ler S/N da foto
+                        </button>
+                    </div>
+                    <div id="osSerialDetectStatus" class="hidden text-xs font-medium px-3 py-2 rounded-xl border"></div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1">Nº da OS</label>
+                        <input id="osCode" type="text" readonly class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-sm font-mono font-bold text-gray-800">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1">Status da OS</label>
+                        <select id="osStatus" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm bg-white focus:outline-none focus:border-[#dc2626]">
+                            <option value="Aberta / Em Análise">Aberta / Em Análise</option>
+                            <option value="Aguardando Peça">Aguardando Peça</option>
+                            <option value="Em Manutenção">Em Manutenção</option>
+                            <option value="Pronto p/ Retirada">Pronto p/ Retirada</option>
+                            <option value="Entregue">Entregue</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1">Nome do Cliente *</label>
+                        <input id="osCustomerName" type="text" required placeholder="Nome completo do cliente"
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm focus:outline-none focus:border-[#dc2626]">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1">Telefone / WhatsApp</label>
+                        <input id="osCustomerPhone" type="text" placeholder="(85) 99999-9999"
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm focus:outline-none focus:border-[#dc2626]">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1">Equipamento / Produto *</label>
+                        <input id="osEquipment" type="text" required placeholder="Ex: Notebook Dell, Placa de Vídeo RX 580, PC Gamer..."
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm focus:outline-none focus:border-[#dc2626]">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1">Número de Série (S/N)</label>
+                        <input id="osSerial" type="text" placeholder="Opcional"
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm font-mono focus:outline-none focus:border-[#dc2626]">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1">Data de Entrada *</label>
+                        <input id="osEntryDate" type="date" required
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm focus:outline-none focus:border-[#dc2626]">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1">Valor Estimado / Serviço (R$)</label>
+                        <input id="osEstimatePrice" type="number" step="0.01" min="0" placeholder="0.00"
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm focus:outline-none focus:border-[#dc2626]">
+                    </div>
+
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-bold text-gray-700 mb-1">Defeito Relatado pelo Cliente *</label>
+                        <textarea id="osDefect" rows="2" required placeholder="Ex: Não dá vídeo, esquentando muito, sem som..."
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm focus:outline-none focus:border-[#dc2626]"></textarea>
+                    </div>
+
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-bold text-gray-700 mb-1">Diagnóstico / Serviço a Executar</label>
+                        <textarea id="osDiagnosis" rows="2" placeholder="Ex: Limpeza completa, troca de pasta térmica, reparo no VRM..."
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm focus:outline-none focus:border-[#dc2626]"></textarea>
+                    </div>
+
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-bold text-gray-700 mb-1">Acessórios / Observações de Entrada</label>
+                        <input id="osNotes" type="text" placeholder="Ex: Sem carregador, riscos na tampa traseira, lacre intacto..."
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm focus:outline-none focus:border-[#dc2626]">
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-end gap-2.5 pt-2 border-t border-gray-200">
+                    <button type="button" onclick="closeServiceOrderFormModal()" class="px-5 py-2.5 rounded-xl border border-gray-300 text-sm font-bold text-gray-700 hover:bg-gray-50">Cancelar</button>
+                    <button type="submit" class="px-6 py-2.5 rounded-xl bg-[#dc2626] hover:bg-red-700 text-white text-sm font-bold shadow-sm">Salvar &amp; Gerar Guia PDF</button>
+                </div>
+            </form>
+        </div>
     </div>
 
     <!-- Modal: Registrar / Editar Compra -->
@@ -610,12 +785,14 @@
 
         let state = {
             purchases: [],
+            serviceOrders: [],
             platforms: [...DEFAULT_PLATFORMS],
             suppliers: [...DEFAULT_SUPPLIERS],
             store: { ...DEFAULT_STORE }
         };
         let currentTab = 'pending';
         let tempPhotos = [];
+        let tempOsPhotos = [];
         let isSyncing = false;
 
         function getValidGeminiApiKey() {
@@ -695,6 +872,27 @@
                 }
                 item.photos = uploaded;
                 item.photoUrls = uploaded.filter(u => /^https?:\/\//i.test(u));
+            }
+
+            for (const os of (state.serviceOrders || [])) {
+                const currentPhotos = Array.isArray(os.photos) ? os.photos : [];
+                const uploaded = [];
+                for (const photo of currentPhotos) {
+                    if (!photo) continue;
+                    if (/^https?:\/\//i.test(photo)) {
+                        uploaded.push(photo);
+                    } else if (photo.startsWith('data:')) {
+                        try {
+                            const publicUrl = await uploadDataUrlToSupabaseStorage(photo, `os/${os.id}`);
+                            uploaded.push(publicUrl || photo);
+                        } catch (err) {
+                            console.warn('Falha ao subir foto da OS para o Storage:', err);
+                            uploaded.push(photo);
+                        }
+                    }
+                }
+                os.photos = uploaded;
+                os.photoUrls = uploaded.filter(u => /^https?:\/\//i.test(u));
             }
         }
 
@@ -789,6 +987,10 @@
                     state.purchases.forEach(p => {
                         if (p.id && Array.isArray(p.photos) && p.photos.length) localPhotosMap[p.id] = p.photos;
                     });
+                    const localOsPhotosMap = {};
+                    (state.serviceOrders || []).forEach(os => {
+                        if (os.id && Array.isArray(os.photos) && os.photos.length) localOsPhotosMap[os.id] = os.photos;
+                    });
                     const remoteStore = payload.store || {};
                     const mergedLogo = remoteStore.logo || remoteStore.logoUrl || state.store.logo || '';
                     const localApiKey = (state.store.geminiApiKey || '').trim();
@@ -798,6 +1000,9 @@
                             ...p,
                             photos: normalizePhotos(p, localPhotosMap)
                         })),
+                        serviceOrders: Array.isArray(payload.serviceOrders)
+                            ? payload.serviceOrders.map(os => ({ ...os, photos: normalizePhotos(os, localOsPhotosMap) }))
+                            : (state.serviceOrders || []),
                         platforms: Array.isArray(payload.platforms) && payload.platforms.length ? payload.platforms : state.platforms,
                         suppliers: Array.isArray(payload.suppliers) && payload.suppliers.length ? payload.suppliers : state.suppliers,
                         store: {
@@ -810,6 +1015,7 @@
                     persistLocalOnly(state);
                     applyStoreBranding();
                     renderPurchases();
+                    updateOsBadges();
                     setSyncBadge('ok', 'Supabase OK');
                     if (showAlert) alert('Dados e fotos atualizados direto do Supabase!');
                 } else {
@@ -858,6 +1064,17 @@
                             photos: urls,
                             photoUrls: urls
                         };
+                    }),
+                    serviceOrders: (state.serviceOrders || []).map(os => {
+                        const urls = Array.isArray(os.photoUrls) && os.photoUrls.length
+                            ? os.photoUrls.filter(u => /^https?:\/\//i.test(u))
+                            : (Array.isArray(os.photos) ? os.photos.filter(u => /^https?:\/\//i.test(u)) : []);
+                        const { photos, photoUrls, ...rest } = os;
+                        return {
+                            ...rest,
+                            photos: urls,
+                            photoUrls: urls
+                        };
                     })
                 };
 
@@ -900,6 +1117,10 @@
                     purchases: (data.purchases || []).map(p => ({
                         ...p,
                         photos: (p.photos || []).filter(u => /^https?:\/\//i.test(u))
+                    })),
+                    serviceOrders: (data.serviceOrders || []).map(os => ({
+                        ...os,
+                        photos: (os.photos || []).filter(u => /^https?:\/\//i.test(u))
                     }))
                 };
                 try { localStorage.setItem(STORAGE_KEY, JSON.stringify(slim)); } catch {}
@@ -954,6 +1175,7 @@
                     const parsed = JSON.parse(raw);
                     const loadedKey = (parsed.store?.geminiApiKey || '').trim();
                     state.purchases = Array.isArray(parsed.purchases) ? parsed.purchases : [];
+                    state.serviceOrders = Array.isArray(parsed.serviceOrders) ? parsed.serviceOrders : [];
                     state.platforms = Array.isArray(parsed.platforms) && parsed.platforms.length ? parsed.platforms : [...DEFAULT_PLATFORMS];
                     state.suppliers = Array.isArray(parsed.suppliers) && parsed.suppliers.length ? parsed.suppliers : [...DEFAULT_SUPPLIERS];
                     state.store = {
@@ -972,10 +1194,18 @@
                 idbData.purchases.forEach(p => {
                     if (p.id && Array.isArray(p.photos) && p.photos.length) idbPhotosMap[p.id] = p.photos;
                 });
+                const idbOsPhotosMap = {};
+                (idbData.serviceOrders || []).forEach(os => {
+                    if (os.id && Array.isArray(os.photos) && os.photos.length) idbOsPhotosMap[os.id] = os.photos;
+                });
                 const idbKey = (idbData.store?.geminiApiKey || '').trim();
                 state.purchases = (state.purchases.length ? state.purchases : idbData.purchases).map(p => ({
                     ...p,
                     photos: (Array.isArray(p.photos) && p.photos.length) ? p.photos : (idbPhotosMap[p.id] || [])
+                }));
+                state.serviceOrders = (state.serviceOrders.length ? state.serviceOrders : (idbData.serviceOrders || [])).map(os => ({
+                    ...os,
+                    photos: (Array.isArray(os.photos) && os.photos.length) ? os.photos : (idbOsPhotosMap[os.id] || [])
                 }));
                 state.platforms = Array.isArray(idbData.platforms) && idbData.platforms.length ? idbData.platforms : state.platforms;
                 state.suppliers = Array.isArray(idbData.suppliers) && idbData.suppliers.length ? idbData.suppliers : state.suppliers;
@@ -990,6 +1220,7 @@
 
             applyStoreBranding();
             renderPurchases();
+            updateOsBadges();
         }
 
         function saveData() {
@@ -1016,6 +1247,14 @@
                 wrap.classList.add('bg-[#dc2626]');
                 wrap.classList.remove('bg-white', 'border', 'border-gray-200');
             }
+        }
+
+        function updateOsBadges() {
+            const count = (state.serviceOrders || []).length;
+            const dBadge = document.getElementById('headerOsBadge');
+            const mBadge = document.getElementById('headerOsBadgeMobile');
+            if (dBadge) dBadge.textContent = count;
+            if (mBadge) mBadge.textContent = count;
         }
 
         function setTab(tab) {
@@ -1140,6 +1379,330 @@
             }).join('');
 
             lucide.createIcons();
+        }
+
+        /* ================= ORDEM DE SERVIÇO (OS) ================= */
+        function openServiceOrdersModal() {
+            renderServiceOrdersList();
+            document.getElementById('serviceOrdersModal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeServiceOrdersModal() {
+            document.getElementById('serviceOrdersModal').classList.add('hidden');
+        }
+
+        function renderServiceOrdersList() {
+            const q = (document.getElementById('osSearchInput')?.value || '').trim().toLowerCase();
+            let list = Array.isArray(state.serviceOrders) ? [...state.serviceOrders] : [];
+            if (q) {
+                list = list.filter(os =>
+                    (os.code || '').toLowerCase().includes(q) ||
+                    (os.customerName || '').toLowerCase().includes(q) ||
+                    (os.equipment || '').toLowerCase().includes(q) ||
+                    (os.serial || '').toLowerCase().includes(q) ||
+                    (os.defect || '').toLowerCase().includes(q)
+                );
+            }
+
+            const container = document.getElementById('serviceOrdersList');
+            const empty = document.getElementById('serviceOrdersEmpty');
+
+            if (!list.length) {
+                container.innerHTML = '';
+                empty.classList.remove('hidden');
+                return;
+            }
+            empty.classList.add('hidden');
+
+            container.innerHTML = list.map(os => {
+                const thumb = os.photos && os.photos.length ? os.photos[0] : '';
+                const photoCount = (os.photos || []).length;
+                return `<article class="bg-white rounded-2xl border border-gray-200 p-4 shadow-sm flex flex-col gap-3">
+                    <div class="flex gap-3">
+                        <div class="w-20 h-20 rounded-xl bg-gray-100 border border-gray-200 shrink-0 overflow-hidden flex items-center justify-center cursor-pointer"
+                             onclick="${thumb ? `openLightbox('${thumb}')` : ''}">
+                            ${thumb ? `<img src="${thumb}" class="w-full h-full object-cover">` : `<i data-lucide="wrench" class="w-6 h-6 text-gray-300"></i>`}
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-xs font-mono font-extrabold text-[#dc2626]">${escapeHtml(os.code || 'OS')}</span>
+                                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-gray-100 text-gray-800">${escapeHtml(os.status || 'Aberta / Em Análise')}</span>
+                            </div>
+                            <h3 class="text-sm font-extrabold text-gray-900 truncate mt-0.5">${escapeHtml(os.equipment)}</h3>
+                            <p class="text-xs text-gray-600 truncate">Cliente: ${escapeHtml(os.customerName)}</p>
+                            <p class="text-[11px] text-gray-400">Entrada: ${formatDateBR(os.entryDate)} • ${photoCount} foto(s)</p>
+                        </div>
+                    </div>
+                    <p class="text-xs text-gray-700 bg-gray-50 rounded-xl p-2.5 border border-gray-100 line-clamp-2">
+                        <strong>Defeito:</strong> ${escapeHtml(os.defect || '-')}
+                    </p>
+                    <div class="flex items-center justify-between gap-2 pt-1">
+                        <span class="text-xs font-extrabold text-gray-900">${formatBRL(os.estimatePrice)}</span>
+                        <div class="flex items-center gap-1.5">
+                            <button onclick="printServiceOrderGuide('${os.id}')" class="px-3 py-1.5 rounded-xl bg-[#dc2626] hover:bg-red-700 text-white text-xs font-bold">Guia PDF</button>
+                            <button onclick="openServiceOrderFormModal('${os.id}')" class="p-2 rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-50" title="Editar">
+                                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                            </button>
+                            <button onclick="deleteServiceOrder('${os.id}')" class="p-2 rounded-xl border border-red-200 text-red-600 hover:bg-red-50" title="Excluir">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                    </div>
+                </article>`;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        function openServiceOrderFormModal(id = null) {
+            document.getElementById('serviceOrderForm').reset();
+            document.getElementById('osSerialDetectStatus').classList.add('hidden');
+            tempOsPhotos = [];
+
+            if (id) {
+                const os = (state.serviceOrders || []).find(x => x.id === id);
+                if (!os) return;
+                document.getElementById('osFormTitle').textContent = 'Editar Ordem de Serviço';
+                document.getElementById('editOsId').value = os.id;
+                document.getElementById('osCode').value = os.code || '';
+                document.getElementById('osStatus').value = os.status || 'Aberta / Em Análise';
+                document.getElementById('osCustomerName').value = os.customerName || '';
+                document.getElementById('osCustomerPhone').value = os.customerPhone || '';
+                document.getElementById('osEquipment').value = os.equipment || '';
+                document.getElementById('osSerial').value = os.serial || '';
+                document.getElementById('osEntryDate').value = os.entryDate || new Date().toISOString().split('T')[0];
+                document.getElementById('osEstimatePrice').value = os.estimatePrice || '';
+                document.getElementById('osDefect').value = os.defect || '';
+                document.getElementById('osDiagnosis').value = os.diagnosis || '';
+                document.getElementById('osNotes').value = os.notes || '';
+                tempOsPhotos = Array.isArray(os.photos) ? [...os.photos] : [];
+            } else {
+                document.getElementById('osFormTitle').textContent = 'Nova Ordem de Serviço';
+                document.getElementById('editOsId').value = '';
+                document.getElementById('osCode').value = 'OS-' + String(Date.now()).slice(-6);
+                document.getElementById('osStatus').value = 'Aberta / Em Análise';
+                document.getElementById('osEntryDate').value = new Date().toISOString().split('T')[0];
+            }
+
+            renderOsPhotoPreviews();
+            document.getElementById('serviceOrderFormModal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeServiceOrderFormModal() {
+            document.getElementById('serviceOrderFormModal').classList.add('hidden');
+        }
+
+        async function handleOsPhotoUpload(event) {
+            const files = Array.from(event.target.files || []);
+            const remaining = 4 - tempOsPhotos.length;
+            for (const file of files.slice(0, remaining)) {
+                const dataUrl = await compressImage(file);
+                tempOsPhotos.push(dataUrl);
+            }
+            event.target.value = '';
+            renderOsPhotoPreviews();
+        }
+
+        function renderOsPhotoPreviews() {
+            document.getElementById('osPhotoCounter').textContent = `${tempOsPhotos.length}/4`;
+            document.getElementById('osPhotoPreviewGrid').innerHTML = tempOsPhotos.map((src, i) => `
+                <div class="relative w-20 h-20 rounded-xl overflow-hidden border border-gray-300 bg-white">
+                    <img src="${src}" class="w-full h-full object-cover cursor-pointer" onclick="openLightbox('${src}')">
+                    <button type="button" onclick="removeTempOsPhoto(${i})" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/75 text-white flex items-center justify-center text-xs">&times;</button>
+                </div>
+            `).join('');
+        }
+
+        function removeTempOsPhoto(idx) {
+            tempOsPhotos.splice(idx, 1);
+            renderOsPhotoPreviews();
+        }
+
+        function showOsDetectStatus(msg, type = 'info') {
+            const el = document.getElementById('osSerialDetectStatus');
+            el.className = 'text-xs font-medium px-3 py-2 rounded-xl border ';
+            if (type === 'success') el.className += 'bg-emerald-50 border-emerald-200 text-emerald-800';
+            else if (type === 'warn') el.className += 'bg-amber-50 border-amber-200 text-amber-800';
+            else el.className += 'bg-blue-50 border-blue-200 text-blue-800';
+            el.textContent = msg;
+            el.classList.remove('hidden');
+        }
+
+        async function detectOsSerialFromPhotos() {
+            if (!tempOsPhotos.length) {
+                showOsDetectStatus('Tire ou envie uma foto do equipamento primeiro.', 'warn');
+                return;
+            }
+            const serialInput = document.getElementById('osSerial');
+            const apiKey = getValidGeminiApiKey();
+
+            if (apiKey) {
+                showOsDetectStatus('Lendo o campo SN / S/N na foto com IA (Gemini)...', 'info');
+                for (const photo of tempOsPhotos) {
+                    if (/^https?:\/\//i.test(photo)) continue;
+                    try {
+                        const variants = await buildLabelCropVariants(photo);
+                        for (const variant of variants) {
+                            const found = cleanSerialCandidate(await detectSerialWithGemini(variant, apiKey));
+                            if (found) {
+                                serialInput.value = found;
+                                showOsDetectStatus(`S/N identificado (IA): ${found}`, 'success');
+                                return;
+                            }
+                        }
+                    } catch (err) {
+                        console.warn('Gemini falhou na OS, usando OCR local:', err);
+                        break;
+                    }
+                }
+            }
+
+            if (typeof Tesseract === 'undefined') {
+                showOsDetectStatus('OCR local indisponível neste navegador.', 'warn');
+                return;
+            }
+
+            showOsDetectStatus('Lendo o campo SN / S/N na foto (OCR local)...', 'info');
+            for (const photo of tempOsPhotos) {
+                if (/^https?:\/\//i.test(photo)) continue;
+                for (const [mode, filterMode] of [
+                    ['sn_band', 'soft'],
+                    ['center', 'high'],
+                    ['full', 'soft']
+                ]) {
+                    try {
+                        const processed = await preprocessForOcr(photo, mode, filterMode);
+                        const { data: { text } } = await Tesseract.recognize(processed, 'eng');
+                        const candidate = extractSerialFromOcrText(text);
+                        if (candidate) {
+                            serialInput.value = candidate;
+                            showOsDetectStatus(`S/N lido (OCR): ${candidate} — confira e ajuste se necessário.`, 'success');
+                            return;
+                        }
+                    } catch (e) {
+                        console.error('Erro Tesseract na OS:', e);
+                    }
+                }
+            }
+            showOsDetectStatus('Não foi possível ler o S/N automaticamente. Preencha manualmente se necessário.', 'warn');
+        }
+
+        function saveServiceOrder(event) {
+            event.preventDefault();
+            const id = document.getElementById('editOsId').value || 'os_' + Date.now();
+            const osData = {
+                id,
+                code: document.getElementById('osCode').value.trim() || ('OS-' + String(Date.now()).slice(-6)),
+                status: document.getElementById('osStatus').value,
+                customerName: document.getElementById('osCustomerName').value.trim(),
+                customerPhone: document.getElementById('osCustomerPhone').value.trim(),
+                equipment: document.getElementById('osEquipment').value.trim(),
+                serial: document.getElementById('osSerial').value.trim(),
+                entryDate: document.getElementById('osEntryDate').value,
+                estimatePrice: Number(document.getElementById('osEstimatePrice').value || 0),
+                defect: document.getElementById('osDefect').value.trim(),
+                diagnosis: document.getElementById('osDiagnosis').value.trim(),
+                notes: document.getElementById('osNotes').value.trim(),
+                photos: [...tempOsPhotos],
+                photoUrls: tempOsPhotos.filter(u => /^https?:\/\//i.test(u))
+            };
+
+            if (!Array.isArray(state.serviceOrders)) state.serviceOrders = [];
+            const idx = state.serviceOrders.findIndex(x => x.id === id);
+            if (idx >= 0) state.serviceOrders[idx] = osData;
+            else state.serviceOrders.unshift(osData);
+
+            saveData();
+            updateOsBadges();
+            renderServiceOrdersList();
+            closeServiceOrderFormModal();
+            printServiceOrderGuide(osData.id);
+        }
+
+        function deleteServiceOrder(id) {
+            if (!confirm('Deseja realmente excluir esta Ordem de Serviço?')) return;
+            state.serviceOrders = (state.serviceOrders || []).filter(x => x.id !== id);
+            saveData();
+            updateOsBadges();
+            renderServiceOrdersList();
+        }
+
+        function printServiceOrderGuide(id) {
+            const os = (state.serviceOrders || []).find(x => x.id === id);
+            if (!os) return;
+            const s = state.store;
+            const photosHtml = (os.photos && os.photos.length)
+                ? `<h3 style="font-size:13px; margin:14px 0 6px; text-transform:uppercase; color:#dc2626;">Fotos do Produto na Entrada (${os.photos.length})</h3>
+                   <div style="display:grid; grid-template-columns:repeat(2, 1fr); gap:10px; margin-bottom:16px;">
+                       ${os.photos.map(src => `<div style="border:1px solid #d1d5db; border-radius:6px; overflow:hidden; height:190px; background:#f9fafb;"><img src="${src}" style="width:100%; height:100%; object-fit:contain;"></div>`).join('')}
+                   </div>`
+                : '';
+
+            const area = document.getElementById('printReceiptArea');
+            area.innerHTML = `
+                <div style="font-family: Arial, sans-serif; color: #111; max-width: 780px; margin: 0 auto; padding: 24px; border: 1px solid #ddd;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; border-bottom: 3px solid #dc2626; padding-bottom: 14px; margin-bottom: 18px;">
+                        <div style="display:flex; align-items:center; gap: 12px;">
+                            ${s.logo ? `<img src="${s.logo}" style="max-height:56px; max-width:140px; object-fit:contain;">` : ''}
+                            <div>
+                                <h1 style="margin:0; font-size:20px; color:#111;">${escapeHtml(s.name)}</h1>
+                                <p style="margin:2px 0; font-size:11px; color:#444;">${escapeHtml(s.address)}</p>
+                                <p style="margin:0; font-size:11px; color:#444;">${s.cnpj ? 'CNPJ/CPF: ' + escapeHtml(s.cnpj) + ' • ' : ''}Tel/WhatsApp: ${escapeHtml(s.phone)}</p>
+                            </div>
+                        </div>
+                        <div style="text-align:right;">
+                            <strong style="color:#dc2626; font-size:14px;">ORDEM DE SERVIÇO</strong>
+                            <p style="margin:2px 0; font-size:12px;">Guia: <strong>${escapeHtml(os.code)}</strong></p>
+                            <p style="margin:0; font-size:11px;">Entrada: ${formatDateBR(os.entryDate)}</p>
+                            <p style="margin:2px 0 0; font-size:11px;">Status: <strong>${escapeHtml(os.status || 'Aberta / Em Análise')}</strong></p>
+                        </div>
+                    </div>
+
+                    <h3 style="font-size:13px; margin:0 0 6px; text-transform:uppercase; color:#dc2626;">Dados do Cliente</h3>
+                    <p style="font-size:12px; margin:0 0 14px; line-height:1.5;">
+                        <strong>Nome:</strong> ${escapeHtml(os.customerName)} &nbsp;|&nbsp;
+                        <strong>Telefone/WhatsApp:</strong> ${escapeHtml(os.customerPhone || 'Não informado')}
+                    </p>
+
+                    <h3 style="font-size:13px; margin:0 0 6px; text-transform:uppercase; color:#dc2626;">Equipamento &amp; Avaliação</h3>
+                    <table style="width:100%; border-collapse:collapse; font-size:12px; margin-bottom:14px;">
+                        <thead>
+                            <tr style="background:#f3f4f6;">
+                                <th style="border:1px solid #d1d5db; padding:8px; text-align:left;">Equipamento</th>
+                                <th style="border:1px solid #d1d5db; padding:8px; text-align:left;">Nº de Série (S/N)</th>
+                                <th style="border:1px solid #d1d5db; padding:8px; text-align:right;">Valor Estimado</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td style="border:1px solid #d1d5db; padding:8px;">${escapeHtml(os.equipment)}</td>
+                                <td style="border:1px solid #d1d5db; padding:8px; font-family:monospace;">${escapeHtml(os.serial || 'N/A')}</td>
+                                <td style="border:1px solid #d1d5db; padding:8px; text-align:right;"><strong>${formatBRL(os.estimatePrice)}</strong></td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <p style="font-size:12px; margin:0 0 8px; line-height:1.5;"><strong>Defeito Relatado:</strong> ${escapeHtml(os.defect || '-')}</p>
+                    <p style="font-size:12px; margin:0 0 8px; line-height:1.5;"><strong>Diagnóstico / Serviço:</strong> ${escapeHtml(os.diagnosis || 'Aguardando avaliação técnica.')}</p>
+                    <p style="font-size:12px; margin:0 0 12px; line-height:1.5;"><strong>Acessórios / Observações:</strong> ${escapeHtml(os.notes || 'Nenhum')}</p>
+
+                    ${photosHtml}
+
+                    <div style="background:#f9fafb; border:1px solid #e5e7eb; padding:12px; font-size:11px; line-height:1.5; margin-bottom:24px;">
+                        <strong>TERMO DE ENTRADA E AUTORIZAÇÃO DE SERVIÇO:</strong><br>
+                        1. O equipamento acima foi recebido para análise técnica e eventual reparo conforme o registro fotográfico anexado nesta guia.<br>
+                        2. Equipamentos não retirados após 90 (noventa) dias da notificação de conclusão ficam sujeitos às disposições legais aplicáveis.<br>
+                        3. A loja não se responsabiliza por backups de dados; recomenda-se que o cliente mantenha cópia de segurança prévia.
+                    </div>
+
+                    <div style="display:flex; justify-content:space-between; gap:40px; margin-top:36px; font-size:11px; text-align:center;">
+                        <div style="flex:1; border-top:1px solid #333; padding-top:6px;">${escapeHtml(s.name)}</div>
+                        <div style="flex:1; border-top:1px solid #333; padding-top:6px;">${escapeHtml(os.customerName)}<br><span style="color:#666;">Assinatura do Cliente</span></div>
+                    </div>
+                </div>`;
+            window.print();
         }
 
         function copySerial(serial) {
@@ -1827,6 +2390,7 @@
                         const importedKey = (parsed.store?.geminiApiKey || '').trim();
                         state = {
                             purchases: parsed.purchases,
+                            serviceOrders: Array.isArray(parsed.serviceOrders) ? parsed.serviceOrders : [],
                             platforms: parsed.platforms || [...DEFAULT_PLATFORMS],
                             suppliers: parsed.suppliers || [...DEFAULT_SUPPLIERS],
                             store: {
@@ -1838,6 +2402,7 @@
                         saveData();
                         applyStoreBranding();
                         renderPurchases();
+                        updateOsBadges();
                         closeBackupModal();
                         alert('Backup restaurado com sucesso!');
                     }
@@ -1875,11 +2440,13 @@
             await loadData();
             resetSearchInput();
             renderPurchases();
+            updateOsBadges();
             lucide.createIcons();
             await syncPullFromSupabase(false);
             setTimeout(() => {
                 resetSearchInput();
                 renderPurchases();
+                updateOsBadges();
             }, 400);
 
             setInterval(() => {
