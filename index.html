@@ -315,27 +315,33 @@
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-gray-700 mb-1">Telefone / WhatsApp</label>
-                        <input id="osCustomerPhone" type="text" placeholder="(85) 99999-9999"
+                        <input id="osCustomerPhone" type="tel" oninput="maskPhoneInput(this)" placeholder="(85) 99999-9999"
                             class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm focus:outline-none focus:border-[#dc2626]">
                     </div>
 
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1">Nome do Técnico</label>
+                        <input id="osTechnician" type="text" placeholder="Ex: Emanuel, Técnico Responsável..."
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm focus:outline-none focus:border-[#dc2626]">
+                    </div>
                     <div>
                         <label class="block text-xs font-bold text-gray-700 mb-1">Equipamento / Produto *</label>
                         <input id="osEquipment" type="text" required placeholder="Ex: Notebook Dell, Placa de Vídeo RX 580, PC Gamer..."
                             class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm focus:outline-none focus:border-[#dc2626]">
                     </div>
+
                     <div>
                         <label class="block text-xs font-bold text-gray-700 mb-1">Número de Série (S/N)</label>
                         <input id="osSerial" type="text" placeholder="Opcional"
                             class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm font-mono focus:outline-none focus:border-[#dc2626]">
                     </div>
-
                     <div>
                         <label class="block text-xs font-bold text-gray-700 mb-1">Data de Entrada *</label>
                         <input id="osEntryDate" type="date" required
                             class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm focus:outline-none focus:border-[#dc2626]">
                     </div>
-                    <div>
+
+                    <div class="sm:col-span-2">
                         <label class="block text-xs font-bold text-gray-700 mb-1">Valor Estimado / Serviço (R$)</label>
                         <input id="osEstimatePrice" type="number" step="0.01" min="0" placeholder="0.00"
                             class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm focus:outline-none focus:border-[#dc2626]">
@@ -794,6 +800,20 @@
         let tempPhotos = [];
         let tempOsPhotos = [];
         let isSyncing = false;
+
+        function formatPhoneBR(value) {
+            const digits = String(value || '').replace(/\D/g, '').slice(0, 11);
+            if (!digits) return '';
+            if (digits.length <= 2) return `(${digits}`;
+            if (digits.length <= 6) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
+            if (digits.length <= 10) return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`;
+            return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
+        }
+
+        function maskPhoneInput(input) {
+            if (!input) return;
+            input.value = formatPhoneBR(input.value);
+        }
 
         function getValidGeminiApiKey() {
             const key = (state.store?.geminiApiKey || '').trim();
@@ -1399,6 +1419,7 @@
                 list = list.filter(os =>
                     (os.code || '').toLowerCase().includes(q) ||
                     (os.customerName || '').toLowerCase().includes(q) ||
+                    (os.technician || '').toLowerCase().includes(q) ||
                     (os.equipment || '').toLowerCase().includes(q) ||
                     (os.serial || '').toLowerCase().includes(q) ||
                     (os.defect || '').toLowerCase().includes(q)
@@ -1418,6 +1439,7 @@
             container.innerHTML = list.map(os => {
                 const thumb = os.photos && os.photos.length ? os.photos[0] : '';
                 const photoCount = (os.photos || []).length;
+                const phoneFormatted = formatPhoneBR(os.customerPhone || '');
                 return `<article class="bg-white rounded-2xl border border-gray-200 p-4 shadow-sm flex flex-col gap-3">
                     <div class="flex gap-3">
                         <div class="w-20 h-20 rounded-xl bg-gray-100 border border-gray-200 shrink-0 overflow-hidden flex items-center justify-center cursor-pointer"
@@ -1430,8 +1452,8 @@
                                 <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-gray-100 text-gray-800">${escapeHtml(os.status || 'Aberta / Em Análise')}</span>
                             </div>
                             <h3 class="text-sm font-extrabold text-gray-900 truncate mt-0.5">${escapeHtml(os.equipment)}</h3>
-                            <p class="text-xs text-gray-600 truncate">Cliente: ${escapeHtml(os.customerName)}</p>
-                            <p class="text-[11px] text-gray-400">Entrada: ${formatDateBR(os.entryDate)} • ${photoCount} foto(s)</p>
+                            <p class="text-xs text-gray-600 truncate">Cliente: ${escapeHtml(os.customerName)}${phoneFormatted ? ' • ' + escapeHtml(phoneFormatted) : ''}</p>
+                            <p class="text-[11px] text-gray-400">Entrada: ${formatDateBR(os.entryDate)} • ${photoCount} foto(s)${os.technician ? ' • Téc.: ' + escapeHtml(os.technician) : ''}</p>
                         </div>
                     </div>
                     <p class="text-xs text-gray-700 bg-gray-50 rounded-xl p-2.5 border border-gray-100 line-clamp-2">
@@ -1468,7 +1490,8 @@
                 document.getElementById('osCode').value = os.code || '';
                 document.getElementById('osStatus').value = os.status || 'Aberta / Em Análise';
                 document.getElementById('osCustomerName').value = os.customerName || '';
-                document.getElementById('osCustomerPhone').value = os.customerPhone || '';
+                document.getElementById('osCustomerPhone').value = formatPhoneBR(os.customerPhone || '');
+                document.getElementById('osTechnician').value = os.technician || '';
                 document.getElementById('osEquipment').value = os.equipment || '';
                 document.getElementById('osSerial').value = os.serial || '';
                 document.getElementById('osEntryDate').value = os.entryDate || new Date().toISOString().split('T')[0];
@@ -1508,7 +1531,7 @@
         function renderOsPhotoPreviews() {
             document.getElementById('osPhotoCounter').textContent = `${tempOsPhotos.length}/4`;
             document.getElementById('osPhotoPreviewGrid').innerHTML = tempOsPhotos.map((src, i) => `
-                <div class="relative w-20 h-20 rounded-xl overflow-hidden border border-gray-300 bg-white">
+                <div class="relative w-16 h-24 rounded-xl overflow-hidden border border-gray-300 bg-white">
                     <img src="${src}" class="w-full h-full object-cover cursor-pointer" onclick="openLightbox('${src}')">
                     <button type="button" onclick="removeTempOsPhoto(${i})" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/75 text-white flex items-center justify-center text-xs">&times;</button>
                 </div>
@@ -1597,7 +1620,8 @@
                 code: document.getElementById('osCode').value.trim() || ('OS-' + String(Date.now()).slice(-6)),
                 status: document.getElementById('osStatus').value,
                 customerName: document.getElementById('osCustomerName').value.trim(),
-                customerPhone: document.getElementById('osCustomerPhone').value.trim(),
+                customerPhone: formatPhoneBR(document.getElementById('osCustomerPhone').value.trim()),
+                technician: document.getElementById('osTechnician').value.trim(),
                 equipment: document.getElementById('osEquipment').value.trim(),
                 serial: document.getElementById('osSerial').value.trim(),
                 entryDate: document.getElementById('osEntryDate').value,
@@ -1634,15 +1658,16 @@
             if (!os) return;
             const s = state.store;
 
+            const phoneDisplay = formatPhoneBR(os.customerPhone || '') || 'Não informado';
+            const techDisplay = os.technician || 'Não informado';
             const photoCount = Array.isArray(os.photos) ? os.photos.length : 0;
-            const gridCols = photoCount <= 2 ? `repeat(${Math.max(1, photoCount)}, 1fr)` : 'repeat(4, 1fr)';
-            const imgHeight = photoCount <= 2 ? '135px' : '115px';
+            const gridCols = photoCount ? `repeat(${Math.min(4, photoCount)}, 1fr)` : 'repeat(4, 1fr)';
 
             const photosHtml = photoCount
-                ? `<div style="margin:8px 0 10px;">
-                       <div style="font-size:10px; font-weight:bold; text-transform:uppercase; color:#dc2626; margin-bottom:4px;">Fotos do Produto na Entrada (${photoCount})</div>
-                       <div style="display:grid; grid-template-columns:${gridCols}; gap:6px;">
-                           ${os.photos.map(src => `<div style="border:1px solid #d1d5db; border-radius:4px; overflow:hidden; height:${imgHeight}; background:#f9fafb; display:flex; align-items:center; justify-content:center;"><img src="${src}" style="width:100%; height:100%; object-fit:contain;"></div>`).join('')}
+                ? `<div style="margin:10px 0 12px;">
+                       <div style="font-size:10px; font-weight:bold; text-transform:uppercase; color:#dc2626; margin-bottom:6px;">Fotos do Produto na Entrada (${photoCount})</div>
+                       <div style="display:grid; grid-template-columns:${gridCols}; gap:10px;">
+                           ${os.photos.map(src => `<div style="border:1px solid #d1d5db; border-radius:6px; overflow:hidden; aspect-ratio:3/4; background:#f9fafb; display:flex; align-items:center; justify-content:center;"><img src="${src}" style="width:100%; height:100%; object-fit:cover;"></div>`).join('')}
                        </div>
                    </div>`
                 : '';
@@ -1655,13 +1680,14 @@
     <style>
         @page { size: A4 portrait; margin: 8mm; }
         * { box-sizing: border-box; }
-        body {
+        html, body {
+            margin: 0;
+            padding: 0;
             font-family: Arial, sans-serif;
             color: #111;
-            margin: 0;
-            padding: 12px;
             background: #f3f4f6;
         }
+        body { padding: 10px; }
         .toolbar {
             max-width: 780px;
             margin: 0 auto 10px;
@@ -1682,16 +1708,36 @@
         .sheet {
             background: #fff;
             max-width: 780px;
+            min-height: 277mm;
             margin: 0 auto;
-            padding: 16px 20px;
+            padding: 18px 22px;
             border: 1px solid #d1d5db;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
             page-break-inside: avoid;
             break-inside: avoid;
+        }
+        .content-top {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .bottom-block {
+            margin-top: auto;
+            padding-top: 12px;
         }
         @media print {
             body { background: #fff; padding: 0; }
             .toolbar { display: none !important; }
-            .sheet { border: none; max-width: 100%; padding: 0; }
+            .sheet {
+                border: none;
+                max-width: 100%;
+                width: 100%;
+                min-height: 277mm;
+                height: 277mm;
+                padding: 4px 2px;
+            }
         }
     </style>
 </head>
@@ -1701,65 +1747,75 @@
         <button class="btn-close" onclick="window.close()">Fechar Guia</button>
     </div>
     <div class="sheet">
-        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:3px solid #dc2626; padding-bottom:10px; margin-bottom:12px;">
-            <div style="display:flex; align-items:center; gap:10px;">
-                ${s.logo ? `<img src="${s.logo}" style="max-height:46px; max-width:120px; object-fit:contain;">` : ''}
-                <div>
-                    <h1 style="margin:0; font-size:18px; color:#111;">${escapeHtml(s.name)}</h1>
-                    <p style="margin:2px 0; font-size:10px; color:#444;">${escapeHtml(s.address)}</p>
-                    <p style="margin:0; font-size:10px; color:#444;">${s.cnpj ? 'CNPJ/CPF: ' + escapeHtml(s.cnpj) + ' • ' : ''}Tel/WhatsApp: ${escapeHtml(s.phone)}</p>
+        <div class="content-top">
+            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:3px solid #dc2626; padding-bottom:10px;">
+                <div style="display:flex; align-items:center; gap:10px;">
+                    ${s.logo ? `<img src="${s.logo}" style="max-height:48px; max-width:120px; object-fit:contain;">` : ''}
+                    <div>
+                        <h1 style="margin:0; font-size:18px; color:#111;">${escapeHtml(s.name)}</h1>
+                        <p style="margin:2px 0; font-size:10px; color:#444;">${escapeHtml(s.address)}</p>
+                        <p style="margin:0; font-size:10px; color:#444;">${s.cnpj ? 'CNPJ/CPF: ' + escapeHtml(s.cnpj) + ' • ' : ''}Tel/WhatsApp: ${escapeHtml(s.phone)}</p>
+                    </div>
+                </div>
+                <div style="text-align:right;">
+                    <strong style="color:#dc2626; font-size:13px;">ORDEM DE SERVIÇO</strong>
+                    <p style="margin:2px 0; font-size:11px;">Guia: <strong>${escapeHtml(os.code)}</strong></p>
+                    <p style="margin:0; font-size:10px;">Entrada: ${formatDateBR(os.entryDate)}</p>
+                    <p style="margin:2px 0 0; font-size:10px;">Status: <strong>${escapeHtml(os.status || 'Aberta / Em Análise')}</strong></p>
                 </div>
             </div>
-            <div style="text-align:right;">
-                <strong style="color:#dc2626; font-size:13px;">ORDEM DE SERVIÇO</strong>
-                <p style="margin:2px 0; font-size:11px;">Guia: <strong>${escapeHtml(os.code)}</strong></p>
-                <p style="margin:0; font-size:10px;">Entrada: ${formatDateBR(os.entryDate)}</p>
-                <p style="margin:2px 0 0; font-size:10px;">Status: <strong>${escapeHtml(os.status || 'Aberta / Em Análise')}</strong></p>
+
+            <div>
+                <div style="font-size:10px; font-weight:bold; text-transform:uppercase; color:#dc2626; margin-bottom:4px;">Dados do Cliente &amp; Atendimento</div>
+                <p style="font-size:11px; margin:0; line-height:1.5;">
+                    <strong>Cliente:</strong> ${escapeHtml(os.customerName)} &nbsp;|&nbsp;
+                    <strong>Telefone/WhatsApp:</strong> ${escapeHtml(phoneDisplay)} &nbsp;|&nbsp;
+                    <strong>Técnico:</strong> ${escapeHtml(techDisplay)}
+                </p>
             </div>
+
+            <div>
+                <div style="font-size:10px; font-weight:bold; text-transform:uppercase; color:#dc2626; margin-bottom:4px;">Equipamento &amp; Avaliação</div>
+                <table style="width:100%; border-collapse:collapse; font-size:11px;">
+                    <thead>
+                        <tr style="background:#f3f4f6;">
+                            <th style="border:1px solid #d1d5db; padding:6px 8px; text-align:left;">Equipamento</th>
+                            <th style="border:1px solid #d1d5db; padding:6px 8px; text-align:left;">Nº de Série (S/N)</th>
+                            <th style="border:1px solid #d1d5db; padding:6px 8px; text-align:right;">Valor Estimado</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td style="border:1px solid #d1d5db; padding:6px 8px;">${escapeHtml(os.equipment)}</td>
+                            <td style="border:1px solid #d1d5db; padding:6px 8px; font-family:monospace;">${escapeHtml(os.serial || 'N/A')}</td>
+                            <td style="border:1px solid #d1d5db; padding:6px 8px; text-align:right;"><strong>${formatBRL(os.estimatePrice)}</strong></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div style="font-size:11px; line-height:1.5;">
+                <p style="margin:0 0 4px;"><strong>Defeito Relatado:</strong> ${escapeHtml(os.defect || '-')}</p>
+                <p style="margin:0 0 4px;"><strong>Diagnóstico / Serviço:</strong> ${escapeHtml(os.diagnosis || 'Aguardando avaliação técnica.')}</p>
+                <p style="margin:0;"><strong>Acessórios / Observações:</strong> ${escapeHtml(os.notes || 'Nenhum')}</p>
+            </div>
+
+            ${photosHtml}
         </div>
 
-        <div style="font-size:10px; font-weight:bold; text-transform:uppercase; color:#dc2626; margin-bottom:3px;">Dados do Cliente</div>
-        <p style="font-size:11px; margin:0 0 10px; line-height:1.4;">
-            <strong>Nome:</strong> ${escapeHtml(os.customerName)} &nbsp;|&nbsp;
-            <strong>Telefone/WhatsApp:</strong> ${escapeHtml(os.customerPhone || 'Não informado')}
-        </p>
+        <div class="bottom-block">
+            <div style="background:#f9fafb; border:1px solid #e5e7eb; padding:10px 12px; font-size:9.5px; line-height:1.45; margin-bottom:26px;">
+                <strong>TERMOS E CONDIÇÕES DE GARANTIA DE SERVIÇO (30 DIAS):</strong><br>
+                1. A loja oferece garantia de serviço de <strong>30 (trinta) dias</strong>, cobrindo exclusivamente o problema que foi resolvido nesta Ordem de Serviço.<br>
+                2. Caso o PC ou produto retorne com um problema diferente do anterior, a garantia não se aplica e será feito um novo diagnóstico.<br>
+                3. O cliente tem até <strong>90 (noventa) dias</strong> após a informação de que o equipamento está pronto para retirá-lo, sujeito às disposições legais aplicáveis.<br>
+                4. A loja não se responsabiliza por backups de dados; recomenda-se cópia de segurança prévia.
+            </div>
 
-        <div style="font-size:10px; font-weight:bold; text-transform:uppercase; color:#dc2626; margin-bottom:4px;">Equipamento &amp; Avaliação</div>
-        <table style="width:100%; border-collapse:collapse; font-size:11px; margin-bottom:10px;">
-            <thead>
-                <tr style="background:#f3f4f6;">
-                    <th style="border:1px solid #d1d5db; padding:6px 8px; text-align:left;">Equipamento</th>
-                    <th style="border:1px solid #d1d5db; padding:6px 8px; text-align:left;">Nº de Série (S/N)</th>
-                    <th style="border:1px solid #d1d5db; padding:6px 8px; text-align:right;">Valor Estimado</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr>
-                    <td style="border:1px solid #d1d5db; padding:6px 8px;">${escapeHtml(os.equipment)}</td>
-                    <td style="border:1px solid #d1d5db; padding:6px 8px; font-family:monospace;">${escapeHtml(os.serial || 'N/A')}</td>
-                    <td style="border:1px solid #d1d5db; padding:6px 8px; text-align:right;"><strong>${formatBRL(os.estimatePrice)}</strong></td>
-                </tr>
-            </tbody>
-        </table>
-
-        <div style="font-size:11px; line-height:1.45; margin-bottom:8px;">
-            <p style="margin:0 0 4px;"><strong>Defeito Relatado:</strong> ${escapeHtml(os.defect || '-')}</p>
-            <p style="margin:0 0 4px;"><strong>Diagnóstico / Serviço:</strong> ${escapeHtml(os.diagnosis || 'Aguardando avaliação técnica.')}</p>
-            <p style="margin:0;"><strong>Acessórios / Observações:</strong> ${escapeHtml(os.notes || 'Nenhum')}</p>
-        </div>
-
-        ${photosHtml}
-
-        <div style="background:#f9fafb; border:1px solid #e5e7eb; padding:9px 10px; font-size:9.5px; line-height:1.4; margin-bottom:18px;">
-            <strong>TERMO DE ENTRADA E AUTORIZAÇÃO DE SERVIÇO:</strong><br>
-            1. O equipamento acima foi recebido para análise técnica e eventual reparo conforme o registro fotográfico anexado nesta guia.<br>
-            2. Equipamentos não retirados após 90 (noventa) dias da notificação de conclusão ficam sujeitos às disposições legais aplicáveis.<br>
-            3. A loja não se responsabiliza por backups de dados; recomenda-se que o cliente mantenha cópia de segurança prévia.
-        </div>
-
-        <div style="display:flex; justify-content:space-between; gap:36px; margin-top:26px; font-size:10px; text-align:center;">
-            <div style="flex:1; border-top:1px solid #333; padding-top:5px;">${escapeHtml(s.name)}</div>
-            <div style="flex:1; border-top:1px solid #333; padding-top:5px;">${escapeHtml(os.customerName)}<br><span style="color:#666;">Assinatura do Cliente</span></div>
+            <div style="display:flex; justify-content:space-between; gap:40px; margin-top:24px; font-size:10px; text-align:center;">
+                <div style="flex:1; border-top:1px solid #333; padding-top:6px;">${escapeHtml(s.name)}<br><span style="color:#666;">Técnico: ${escapeHtml(techDisplay)}</span></div>
+                <div style="flex:1; border-top:1px solid #333; padding-top:6px;">${escapeHtml(os.customerName)}<br><span style="color:#666;">Assinatura do Cliente</span></div>
+            </div>
         </div>
     </div>
 </body>
