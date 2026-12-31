@@ -1633,76 +1633,146 @@
             const os = (state.serviceOrders || []).find(x => x.id === id);
             if (!os) return;
             const s = state.store;
-            const photosHtml = (os.photos && os.photos.length)
-                ? `<h3 style="font-size:13px; margin:14px 0 6px; text-transform:uppercase; color:#dc2626;">Fotos do Produto na Entrada (${os.photos.length})</h3>
-                   <div style="display:grid; grid-template-columns:repeat(2, 1fr); gap:10px; margin-bottom:16px;">
-                       ${os.photos.map(src => `<div style="border:1px solid #d1d5db; border-radius:6px; overflow:hidden; height:190px; background:#f9fafb;"><img src="${src}" style="width:100%; height:100%; object-fit:contain;"></div>`).join('')}
+
+            const photoCount = Array.isArray(os.photos) ? os.photos.length : 0;
+            const gridCols = photoCount <= 2 ? `repeat(${Math.max(1, photoCount)}, 1fr)` : 'repeat(4, 1fr)';
+            const imgHeight = photoCount <= 2 ? '135px' : '115px';
+
+            const photosHtml = photoCount
+                ? `<div style="margin:8px 0 10px;">
+                       <div style="font-size:10px; font-weight:bold; text-transform:uppercase; color:#dc2626; margin-bottom:4px;">Fotos do Produto na Entrada (${photoCount})</div>
+                       <div style="display:grid; grid-template-columns:${gridCols}; gap:6px;">
+                           ${os.photos.map(src => `<div style="border:1px solid #d1d5db; border-radius:4px; overflow:hidden; height:${imgHeight}; background:#f9fafb; display:flex; align-items:center; justify-content:center;"><img src="${src}" style="width:100%; height:100%; object-fit:contain;"></div>`).join('')}
+                       </div>
                    </div>`
                 : '';
 
-            const area = document.getElementById('printReceiptArea');
-            area.innerHTML = `
-                <div style="font-family: Arial, sans-serif; color: #111; max-width: 780px; margin: 0 auto; padding: 24px; border: 1px solid #ddd;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; border-bottom: 3px solid #dc2626; padding-bottom: 14px; margin-bottom: 18px;">
-                        <div style="display:flex; align-items:center; gap: 12px;">
-                            ${s.logo ? `<img src="${s.logo}" style="max-height:56px; max-width:140px; object-fit:contain;">` : ''}
-                            <div>
-                                <h1 style="margin:0; font-size:20px; color:#111;">${escapeHtml(s.name)}</h1>
-                                <p style="margin:2px 0; font-size:11px; color:#444;">${escapeHtml(s.address)}</p>
-                                <p style="margin:0; font-size:11px; color:#444;">${s.cnpj ? 'CNPJ/CPF: ' + escapeHtml(s.cnpj) + ' • ' : ''}Tel/WhatsApp: ${escapeHtml(s.phone)}</p>
-                            </div>
-                        </div>
-                        <div style="text-align:right;">
-                            <strong style="color:#dc2626; font-size:14px;">ORDEM DE SERVIÇO</strong>
-                            <p style="margin:2px 0; font-size:12px;">Guia: <strong>${escapeHtml(os.code)}</strong></p>
-                            <p style="margin:0; font-size:11px;">Entrada: ${formatDateBR(os.entryDate)}</p>
-                            <p style="margin:2px 0 0; font-size:11px;">Status: <strong>${escapeHtml(os.status || 'Aberta / Em Análise')}</strong></p>
-                        </div>
-                    </div>
+            const html = `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>${escapeHtml(os.code || 'OS')} — ${escapeHtml(s.name)}</title>
+    <style>
+        @page { size: A4 portrait; margin: 8mm; }
+        * { box-sizing: border-box; }
+        body {
+            font-family: Arial, sans-serif;
+            color: #111;
+            margin: 0;
+            padding: 12px;
+            background: #f3f4f6;
+        }
+        .toolbar {
+            max-width: 780px;
+            margin: 0 auto 10px;
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+        }
+        .toolbar button {
+            border: none;
+            border-radius: 8px;
+            padding: 9px 16px;
+            font-size: 13px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .btn-print { background: #dc2626; color: #fff; }
+        .btn-close { background: #e5e7eb; color: #111; }
+        .sheet {
+            background: #fff;
+            max-width: 780px;
+            margin: 0 auto;
+            padding: 16px 20px;
+            border: 1px solid #d1d5db;
+            page-break-inside: avoid;
+            break-inside: avoid;
+        }
+        @media print {
+            body { background: #fff; padding: 0; }
+            .toolbar { display: none !important; }
+            .sheet { border: none; max-width: 100%; padding: 0; }
+        }
+    </style>
+</head>
+<body>
+    <div class="toolbar">
+        <button class="btn-print" onclick="window.print()">Imprimir / Salvar PDF</button>
+        <button class="btn-close" onclick="window.close()">Fechar Guia</button>
+    </div>
+    <div class="sheet">
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:3px solid #dc2626; padding-bottom:10px; margin-bottom:12px;">
+            <div style="display:flex; align-items:center; gap:10px;">
+                ${s.logo ? `<img src="${s.logo}" style="max-height:46px; max-width:120px; object-fit:contain;">` : ''}
+                <div>
+                    <h1 style="margin:0; font-size:18px; color:#111;">${escapeHtml(s.name)}</h1>
+                    <p style="margin:2px 0; font-size:10px; color:#444;">${escapeHtml(s.address)}</p>
+                    <p style="margin:0; font-size:10px; color:#444;">${s.cnpj ? 'CNPJ/CPF: ' + escapeHtml(s.cnpj) + ' • ' : ''}Tel/WhatsApp: ${escapeHtml(s.phone)}</p>
+                </div>
+            </div>
+            <div style="text-align:right;">
+                <strong style="color:#dc2626; font-size:13px;">ORDEM DE SERVIÇO</strong>
+                <p style="margin:2px 0; font-size:11px;">Guia: <strong>${escapeHtml(os.code)}</strong></p>
+                <p style="margin:0; font-size:10px;">Entrada: ${formatDateBR(os.entryDate)}</p>
+                <p style="margin:2px 0 0; font-size:10px;">Status: <strong>${escapeHtml(os.status || 'Aberta / Em Análise')}</strong></p>
+            </div>
+        </div>
 
-                    <h3 style="font-size:13px; margin:0 0 6px; text-transform:uppercase; color:#dc2626;">Dados do Cliente</h3>
-                    <p style="font-size:12px; margin:0 0 14px; line-height:1.5;">
-                        <strong>Nome:</strong> ${escapeHtml(os.customerName)} &nbsp;|&nbsp;
-                        <strong>Telefone/WhatsApp:</strong> ${escapeHtml(os.customerPhone || 'Não informado')}
-                    </p>
+        <div style="font-size:10px; font-weight:bold; text-transform:uppercase; color:#dc2626; margin-bottom:3px;">Dados do Cliente</div>
+        <p style="font-size:11px; margin:0 0 10px; line-height:1.4;">
+            <strong>Nome:</strong> ${escapeHtml(os.customerName)} &nbsp;|&nbsp;
+            <strong>Telefone/WhatsApp:</strong> ${escapeHtml(os.customerPhone || 'Não informado')}
+        </p>
 
-                    <h3 style="font-size:13px; margin:0 0 6px; text-transform:uppercase; color:#dc2626;">Equipamento &amp; Avaliação</h3>
-                    <table style="width:100%; border-collapse:collapse; font-size:12px; margin-bottom:14px;">
-                        <thead>
-                            <tr style="background:#f3f4f6;">
-                                <th style="border:1px solid #d1d5db; padding:8px; text-align:left;">Equipamento</th>
-                                <th style="border:1px solid #d1d5db; padding:8px; text-align:left;">Nº de Série (S/N)</th>
-                                <th style="border:1px solid #d1d5db; padding:8px; text-align:right;">Valor Estimado</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr>
-                                <td style="border:1px solid #d1d5db; padding:8px;">${escapeHtml(os.equipment)}</td>
-                                <td style="border:1px solid #d1d5db; padding:8px; font-family:monospace;">${escapeHtml(os.serial || 'N/A')}</td>
-                                <td style="border:1px solid #d1d5db; padding:8px; text-align:right;"><strong>${formatBRL(os.estimatePrice)}</strong></td>
-                            </tr>
-                        </tbody>
-                    </table>
+        <div style="font-size:10px; font-weight:bold; text-transform:uppercase; color:#dc2626; margin-bottom:4px;">Equipamento &amp; Avaliação</div>
+        <table style="width:100%; border-collapse:collapse; font-size:11px; margin-bottom:10px;">
+            <thead>
+                <tr style="background:#f3f4f6;">
+                    <th style="border:1px solid #d1d5db; padding:6px 8px; text-align:left;">Equipamento</th>
+                    <th style="border:1px solid #d1d5db; padding:6px 8px; text-align:left;">Nº de Série (S/N)</th>
+                    <th style="border:1px solid #d1d5db; padding:6px 8px; text-align:right;">Valor Estimado</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td style="border:1px solid #d1d5db; padding:6px 8px;">${escapeHtml(os.equipment)}</td>
+                    <td style="border:1px solid #d1d5db; padding:6px 8px; font-family:monospace;">${escapeHtml(os.serial || 'N/A')}</td>
+                    <td style="border:1px solid #d1d5db; padding:6px 8px; text-align:right;"><strong>${formatBRL(os.estimatePrice)}</strong></td>
+                </tr>
+            </tbody>
+        </table>
 
-                    <p style="font-size:12px; margin:0 0 8px; line-height:1.5;"><strong>Defeito Relatado:</strong> ${escapeHtml(os.defect || '-')}</p>
-                    <p style="font-size:12px; margin:0 0 8px; line-height:1.5;"><strong>Diagnóstico / Serviço:</strong> ${escapeHtml(os.diagnosis || 'Aguardando avaliação técnica.')}</p>
-                    <p style="font-size:12px; margin:0 0 12px; line-height:1.5;"><strong>Acessórios / Observações:</strong> ${escapeHtml(os.notes || 'Nenhum')}</p>
+        <div style="font-size:11px; line-height:1.45; margin-bottom:8px;">
+            <p style="margin:0 0 4px;"><strong>Defeito Relatado:</strong> ${escapeHtml(os.defect || '-')}</p>
+            <p style="margin:0 0 4px;"><strong>Diagnóstico / Serviço:</strong> ${escapeHtml(os.diagnosis || 'Aguardando avaliação técnica.')}</p>
+            <p style="margin:0;"><strong>Acessórios / Observações:</strong> ${escapeHtml(os.notes || 'Nenhum')}</p>
+        </div>
 
-                    ${photosHtml}
+        ${photosHtml}
 
-                    <div style="background:#f9fafb; border:1px solid #e5e7eb; padding:12px; font-size:11px; line-height:1.5; margin-bottom:24px;">
-                        <strong>TERMO DE ENTRADA E AUTORIZAÇÃO DE SERVIÇO:</strong><br>
-                        1. O equipamento acima foi recebido para análise técnica e eventual reparo conforme o registro fotográfico anexado nesta guia.<br>
-                        2. Equipamentos não retirados após 90 (noventa) dias da notificação de conclusão ficam sujeitos às disposições legais aplicáveis.<br>
-                        3. A loja não se responsabiliza por backups de dados; recomenda-se que o cliente mantenha cópia de segurança prévia.
-                    </div>
+        <div style="background:#f9fafb; border:1px solid #e5e7eb; padding:9px 10px; font-size:9.5px; line-height:1.4; margin-bottom:18px;">
+            <strong>TERMO DE ENTRADA E AUTORIZAÇÃO DE SERVIÇO:</strong><br>
+            1. O equipamento acima foi recebido para análise técnica e eventual reparo conforme o registro fotográfico anexado nesta guia.<br>
+            2. Equipamentos não retirados após 90 (noventa) dias da notificação de conclusão ficam sujeitos às disposições legais aplicáveis.<br>
+            3. A loja não se responsabiliza por backups de dados; recomenda-se que o cliente mantenha cópia de segurança prévia.
+        </div>
 
-                    <div style="display:flex; justify-content:space-between; gap:40px; margin-top:36px; font-size:11px; text-align:center;">
-                        <div style="flex:1; border-top:1px solid #333; padding-top:6px;">${escapeHtml(s.name)}</div>
-                        <div style="flex:1; border-top:1px solid #333; padding-top:6px;">${escapeHtml(os.customerName)}<br><span style="color:#666;">Assinatura do Cliente</span></div>
-                    </div>
-                </div>`;
-            window.print();
+        <div style="display:flex; justify-content:space-between; gap:36px; margin-top:26px; font-size:10px; text-align:center;">
+            <div style="flex:1; border-top:1px solid #333; padding-top:5px;">${escapeHtml(s.name)}</div>
+            <div style="flex:1; border-top:1px solid #333; padding-top:5px;">${escapeHtml(os.customerName)}<br><span style="color:#666;">Assinatura do Cliente</span></div>
+        </div>
+    </div>
+</body>
+</html>`;
+
+            const win = window.open('', '_blank');
+            if (!win) {
+                alert('Permita pop-ups/novas guias neste navegador para abrir o PDF da Ordem de Serviço.');
+                return;
+            }
+            win.document.open();
+            win.document.write(html);
+            win.document.close();
         }
 
         function copySerial(serial) {
